@@ -1,0 +1,878 @@
+{
+  "events": [
+    {
+      "id": "liam10",
+      "name": "Anniversaire Liam (10 ans)",
+      "date": "2026-05-01",
+      "theme": "Jeux vidéos",
+      "place": "La Grand noë - Héric",
+      "archived": true,
+      "target": 0,
+      "rows": {
+        "Préparatifs": [
+          {
+            "name": "Choisir un thème de fête",
+            "status": "Fait",
+            "detail": "Excel"
+          },
+          {
+            "name": "Dresser la liste des invités",
+            "status": "Fait",
+            "detail": "Excel"
+          },
+          {
+            "name": "Choisir un lieu ",
+            "status": "Fait",
+            "detail": "Excel"
+          },
+          {
+            "name": "Concevoir les invitations",
+            "status": "Fait",
+            "detail": "Excel"
+          },
+          {
+            "name": "Faire un menu",
+            "status": "Fait",
+            "detail": "Excel"
+          },
+          {
+            "name": "Envoyer les invitations",
+            "status": "Fait",
+            "detail": "Excel"
+          },
+          {
+            "name": "Commander Traiteur",
+            "status": "Fait",
+            "detail": "Excel"
+          },
+          {
+            "name": "Gérer les présence et relance",
+            "status": "Fait",
+            "detail": "Excel"
+          },
+          {
+            "name": "Boulangerie",
+            "status": "À vérifier",
+            "detail": "Excel"
+          },
+          {
+            "name": "Traiteur",
+            "status": "À vérifier",
+            "detail": "Excel"
+          },
+          {
+            "name": "Gateau",
+            "status": "À vérifier",
+            "detail": "Excel"
+          },
+          {
+            "name": "Matériel",
+            "status": "À vérifier",
+            "detail": "Excel"
+          },
+          {
+            "name": "Chateau Gonflable",
+            "status": "À vérifier",
+            "detail": "Excel"
+          },
+          {
+            "name": "Commander traiteur",
+            "status": "Fait",
+            "detail": "Excel"
+          },
+          {
+            "name": "Commander Chateau gonflable",
+            "status": "Fait",
+            "detail": "Excel"
+          },
+          {
+            "name": "Commander gateau+ brioche soir+pain",
+            "status": "Fait",
+            "detail": "Excel"
+          },
+          {
+            "name": "Commander vin ",
+            "status": "Fait",
+            "detail": "Excel"
+          },
+          {
+            "name": "Prévoir commande gateau apéro + boisson",
+            "status": "Fait",
+            "detail": "Excel"
+          },
+          {
+            "name": "Commander matériel CCEG ou Service technique",
+            "status": "Fait",
+            "detail": "Excel"
+          },
+          {
+            "name": "Acheter décoration à theme",
+            "status": "Fait",
+            "detail": "Excel"
+          },
+          {
+            "name": "Gateau Mégane Number Cake 10",
+            "status": "Fait",
+            "detail": "Excel"
+          }
+        ],
+        "Invités": [
+          {
+            "name": "Hervé & Guylaine Leroux",
+            "adults": 2,
+            "children": 0,
+            "midi": "Oui",
+            "soir": "Oui",
+            "detail": "Présence selon groupes du tableau, à vérifier"
+          },
+          {
+            "name": "Claude & Renée REGARDIN",
+            "adults": 2,
+            "children": 0,
+            "midi": "Oui",
+            "soir": "Oui",
+            "detail": "Présence selon groupes du tableau, à vérifier"
+          },
+          {
+            "name": "JF & Gwendoline BARDOUX",
+            "adults": 4,
+            "children": 1,
+            "midi": "Oui",
+            "soir": "Oui",
+            "detail": "Présence selon groupes du tableau, à vérifier"
+          },
+          {
+            "name": "Corentin et Clara PLAISANCE",
+            "adults": 2,
+            "children": 2,
+            "midi": "Oui",
+            "soir": "Oui",
+            "detail": "Présence selon groupes du tableau, à vérifier"
+          },
+          {
+            "name": "Rudy ",
+            "adults": 1,
+            "children": 0,
+            "midi": "Oui",
+            "soir": "Oui",
+            "detail": "Présence selon groupes du tableau, à vérifier"
+          },
+          {
+            "name": "Monique ROUXEL & Mikael",
+            "adults": 2,
+            "children": 0,
+            "midi": "Oui",
+            "soir": "Oui",
+            "detail": "Présence selon groupes du tableau, à vérifier"
+          },
+          {
+            "name": "Guillaume & Laetita ROUXEL",
+            "adults": 2,
+            "children": 1,
+            "midi": "Oui",
+            "soir": "Oui",
+            "detail": "Présence selon groupes du tableau, à vérifier"
+          },
+          {
+            "name": "Sylvain BROUSSARD & Couz",
+            "adults": 4,
+            "children": 0,
+            "midi": "Oui",
+            "soir": "Oui",
+            "detail": "Présence selon groupes du tableau, à vérifier"
+          },
+          {
+            "name": "Eric & Nathalie",
+            "adults": 2,
+            "children": 0,
+            "midi": "Oui",
+            "soir": "Oui",
+            "detail": "Présence selon groupes du tableau, à vérifier"
+          },
+          {
+            "name": "Flavien WIHLM",
+            "adults": 1,
+            "children": 0,
+            "midi": "Oui",
+            "soir": "Oui",
+            "detail": "Présence selon groupes du tableau, à vérifier"
+          },
+          {
+            "name": "Aurélie & Louise",
+            "adults": 2,
+            "children": 1,
+            "midi": "Oui",
+            "soir": "Oui",
+            "detail": "Présence selon groupes du tableau, à vérifier"
+          },
+          {
+            "name": "Julie et Charles",
+            "adults": 3,
+            "children": 0,
+            "midi": "Oui",
+            "soir": "Oui",
+            "detail": "Présence selon groupes du tableau, à vérifier"
+          },
+          {
+            "name": "Nicolas et Leslie ROBE",
+            "adults": 2,
+            "children": 3,
+            "midi": "Oui",
+            "soir": "Oui",
+            "detail": "Présence selon groupes du tableau, à vérifier"
+          },
+          {
+            "name": "Mélody ",
+            "adults": 2,
+            "children": 1,
+            "midi": "Non",
+            "soir": "Oui",
+            "detail": "Présence selon groupes du tableau, à vérifier"
+          },
+          {
+            "name": "Julie ",
+            "adults": 1,
+            "children": 3,
+            "midi": "Non",
+            "soir": "Oui",
+            "detail": "Présence selon groupes du tableau, à vérifier"
+          },
+          {
+            "name": "Natacha& Adel",
+            "adults": 2,
+            "children": 2,
+            "midi": "Non",
+            "soir": "Oui",
+            "detail": "Présence selon groupes du tableau, à vérifier"
+          },
+          {
+            "name": "Valentin et Mégane ",
+            "adults": 3,
+            "children": 1,
+            "midi": "Non",
+            "soir": "Oui",
+            "detail": "Présence selon groupes du tableau, à vérifier"
+          },
+          {
+            "name": "Ben & Noa ",
+            "adults": 1,
+            "children": 1,
+            "midi": "Non",
+            "soir": "Oui",
+            "detail": "Présence selon groupes du tableau, à vérifier"
+          },
+          {
+            "name": "Mathieu & Marion Sme",
+            "adults": 2,
+            "children": 2,
+            "midi": "Non",
+            "soir": "Oui",
+            "detail": "Présence selon groupes du tableau, à vérifier"
+          },
+          {
+            "name": "Tatiana & Jeremy",
+            "adults": 2,
+            "children": 3,
+            "midi": "Non",
+            "soir": "Oui",
+            "detail": "Présence selon groupes du tableau, à vérifier"
+          },
+          {
+            "name": "Charlène & Andy",
+            "adults": 2,
+            "children": 0,
+            "midi": "Non",
+            "soir": "Oui",
+            "detail": "Présence selon groupes du tableau, à vérifier"
+          },
+          {
+            "name": "Emilie ",
+            "adults": 1,
+            "children": 0,
+            "midi": "Non",
+            "soir": "Oui",
+            "detail": "Présence selon groupes du tableau, à vérifier"
+          },
+          {
+            "name": "Jordan & Victoire",
+            "adults": 2,
+            "children": 2,
+            "midi": "Non",
+            "soir": "Oui",
+            "detail": "Présence selon groupes du tableau, à vérifier"
+          },
+          {
+            "name": "Magdaléna & Sam",
+            "adults": 2,
+            "children": 3,
+            "midi": "Non",
+            "soir": "Oui",
+            "detail": "Présence selon groupes du tableau, à vérifier"
+          },
+          {
+            "name": "Morgane & Mathieu",
+            "adults": 2,
+            "children": 1,
+            "midi": "Non",
+            "soir": "Oui",
+            "detail": "Présence selon groupes du tableau, à vérifier"
+          },
+          {
+            "name": "Anthony",
+            "adults": 1,
+            "children": 0,
+            "midi": "Non",
+            "soir": "Oui",
+            "detail": "Présence selon groupes du tableau, à vérifier"
+          },
+          {
+            "name": "Elodie & Gaetan",
+            "adults": 2,
+            "children": 1,
+            "midi": "Non",
+            "soir": "Oui",
+            "detail": "Présence selon groupes du tableau, à vérifier"
+          }
+        ],
+        "Repas et boissons": [
+          {
+            "name": "Olives vertes",
+            "detail": "Midi",
+            "status": "Fait"
+          },
+          {
+            "name": "Saucisson + Chorizo",
+            "detail": "Midi",
+            "status": "Fait"
+          },
+          {
+            "name": "Coté, emmental, gouda",
+            "detail": "Midi",
+            "status": "Fait"
+          },
+          {
+            "name": "Mini saucisse",
+            "detail": "Midi",
+            "status": "Fait"
+          },
+          {
+            "name": "Tuile salé, crakers, bretzels,",
+            "detail": "Midi",
+            "status": "Fait"
+          },
+          {
+            "name": "Curly, cacahete",
+            "detail": "Midi",
+            "status": "Fait"
+          },
+          {
+            "name": "Galette - Saucisse",
+            "detail": "Midi",
+            "status": "Fait"
+          },
+          {
+            "name": "Cidre",
+            "detail": "Midi",
+            "status": "Fait"
+          },
+          {
+            "name": "Vin Rouge/Rosé",
+            "detail": "Midi",
+            "status": "Fait"
+          },
+          {
+            "name": "Bière",
+            "detail": "Midi",
+            "status": "Fait"
+          },
+          {
+            "name": "Gateaux Anniversaire",
+            "detail": "Midi",
+            "status": "Fait"
+          },
+          {
+            "name": "Champagne/Mouseux",
+            "detail": "Midi",
+            "status": "Fait"
+          },
+          {
+            "name": "Café",
+            "detail": "Midi",
+            "status": "À vérifier"
+          },
+          {
+            "name": "Olives vertes",
+            "detail": "Soir",
+            "status": "Fait"
+          },
+          {
+            "name": "Saucisson + Chorizo",
+            "detail": "Soir",
+            "status": "Fait"
+          },
+          {
+            "name": "Coté, emmental, gouda",
+            "detail": "Soir",
+            "status": "Fait"
+          },
+          {
+            "name": "Mini saucisse",
+            "detail": "Soir",
+            "status": "Fait"
+          },
+          {
+            "name": "Tuile salé, crakers, bretzels,",
+            "detail": "Soir",
+            "status": "Fait"
+          },
+          {
+            "name": "Curly, cacahete",
+            "detail": "Soir",
+            "status": "Fait"
+          },
+          {
+            "name": "Buffet froid",
+            "detail": "Soir",
+            "status": "Fait"
+          },
+          {
+            "name": "Vin Rouge/Rosé",
+            "detail": "Soir",
+            "status": "Fait"
+          },
+          {
+            "name": "Brioche anniversaire",
+            "detail": "Soir",
+            "status": "Fait"
+          }
+        ],
+        "Commandes": [
+          {
+            "name": "Chateau gonflable",
+            "provider": "U location",
+            "amount": 179,
+            "pickup": "jeudi 30/04 à 17h",
+            "return": "lundi 04/05 à 18h",
+            "detail": "",
+            "status": "Commandé"
+          },
+          {
+            "name": "Tireuse à bière 2 becs",
+            "provider": "U location",
+            "amount": 1,
+            "pickup": "jeudi 30/04 à 17h",
+            "return": "lundi 04/05 à 18h",
+            "detail": "",
+            "status": "Commandé"
+          },
+          {
+            "name": "Fut Moustache 30 L 4,5°",
+            "provider": "U location",
+            "amount": 89,
+            "pickup": "jeudi 30/04 à 17h",
+            "return": "lundi 04/05 à 18h",
+            "detail": "",
+            "status": "Commandé"
+          },
+          {
+            "name": "Titan IPA 20 L",
+            "provider": "U location",
+            "amount": 89,
+            "pickup": "jeudi 30/04 à 17h",
+            "return": "lundi 04/05 à 18h",
+            "detail": "",
+            "status": "Commandé"
+          },
+          {
+            "name": "Galette - Saucisse",
+            "provider": "CHEZ GWEN",
+            "amount": 480,
+            "pickup": "/",
+            "return": "",
+            "detail": "payé 240 le 08/04- solde le 01/05 ok ",
+            "status": "Commandé"
+          },
+          {
+            "name": "Pain 10Kg",
+            "provider": "SUPER U BLAIN",
+            "amount": 34,
+            "pickup": "jeudi 30/04 à 11h",
+            "return": "",
+            "detail": "",
+            "status": "Commandé"
+          },
+          {
+            "name": "Roti porc + Roti boeuf (7kg500)",
+            "provider": "SUPER U BLAIN",
+            "amount": 88.97,
+            "pickup": "jeudi 30/04 à 11h",
+            "return": "",
+            "detail": "",
+            "status": "Commandé"
+          },
+          {
+            "name": "Rillettes (2kg500)",
+            "provider": "SUPER U BLAIN",
+            "amount": 42.55,
+            "pickup": "jeudi 30/04 à 11h",
+            "return": "",
+            "detail": "",
+            "status": "Commandé"
+          },
+          {
+            "name": "Paté de campagne (2kg500)",
+            "provider": "SUPER U BLAIN",
+            "amount": 40.4,
+            "pickup": "jeudi 30/04 à 11h",
+            "return": "",
+            "detail": "",
+            "status": "Commandé"
+          },
+          {
+            "name": "Piémontaise 2kg500",
+            "provider": "SUPER U BLAIN",
+            "amount": 24.43,
+            "pickup": "jeudi 30/04 à 11h",
+            "return": "",
+            "detail": "",
+            "status": "Commandé"
+          },
+          {
+            "name": "Pates surimi 2kg500",
+            "provider": "SUPER U BLAIN",
+            "amount": 24.45,
+            "pickup": "jeudi 30/04 à 11h",
+            "return": "",
+            "detail": "",
+            "status": "Commandé"
+          },
+          {
+            "name": "Pomme de terre thon 2kg",
+            "provider": "SUPER U BLAIN",
+            "amount": 24.79,
+            "pickup": "jeudi 30/04 à 11h",
+            "return": "",
+            "detail": "",
+            "status": "Commandé"
+          },
+          {
+            "name": "Brioche du soir 4kg",
+            "provider": "SUPER U BLAIN",
+            "amount": 53,
+            "pickup": "jeudi 30/04 à 11h",
+            "return": "",
+            "detail": "",
+            "status": "Commandé"
+          },
+          {
+            "name": "Chips 10paquets",
+            "provider": "SUPER U BLAIN",
+            "amount": 20.79,
+            "pickup": "Drive le mardi 28/04",
+            "return": "",
+            "detail": "",
+            "status": "Commandé"
+          },
+          {
+            "name": "Petillants (12 bouteilles)",
+            "provider": "SUPER U BLAIN",
+            "amount": 75.96,
+            "pickup": "Drive le mardi 28/04",
+            "return": "",
+            "detail": "",
+            "status": "Commandé"
+          },
+          {
+            "name": "Condiments (Mayo, ketchup, cornichons)",
+            "provider": "SUPER U BLAIN",
+            "amount": 20,
+            "pickup": "",
+            "return": "",
+            "detail": "",
+            "status": "Commandé"
+          },
+          {
+            "name": "Cidre (12 bouteilles)",
+            "provider": "SUPER U BLAIN",
+            "amount": 22.8,
+            "pickup": "",
+            "return": "",
+            "detail": "",
+            "status": "Commandé"
+          },
+          {
+            "name": "Apéro",
+            "provider": "SUPER U BLAIN",
+            "amount": 136.85,
+            "pickup": "Drive le mardi 28/04",
+            "return": "",
+            "detail": "",
+            "status": "Commandé"
+          },
+          {
+            "name": "Boisson (coca,ice tea, oasis)",
+            "provider": "SUPER U BLAIN",
+            "amount": 58.22,
+            "pickup": "",
+            "return": "",
+            "detail": "",
+            "status": "Commandé"
+          },
+          {
+            "name": "UBY BIB 5L x2",
+            "provider": "CAVE - Les Caudalies BLAIN",
+            "amount": 51.2,
+            "pickup": "",
+            "return": "",
+            "detail": "",
+            "status": "Commandé"
+          },
+          {
+            "name": "Luberon Rouge BIB 5L x 4",
+            "provider": "CAVE - Les Caudalies BLAIN",
+            "amount": 95.6,
+            "pickup": "",
+            "return": "",
+            "detail": "",
+            "status": "Commandé"
+          },
+          {
+            "name": "Cabernet Anjou BIB 5L x 2",
+            "provider": "CAVE - Les Caudalies BLAIN",
+            "amount": 57.4,
+            "pickup": "",
+            "return": "",
+            "detail": "",
+            "status": "Commandé"
+          },
+          {
+            "name": "Urne",
+            "provider": "DECORATION",
+            "amount": 3.33,
+            "pickup": "Reception 29/04 - TEMU",
+            "return": "",
+            "detail": "",
+            "status": "Commandé"
+          },
+          {
+            "name": "Bannière 2 D",
+            "provider": "DECORATION",
+            "amount": 4.96,
+            "pickup": "Reception 29/04 - TEMU",
+            "return": "",
+            "detail": "",
+            "status": "Commandé"
+          },
+          {
+            "name": "Batonnets lumineux",
+            "provider": "DECORATION",
+            "amount": 5.38,
+            "pickup": "Reception 29/04 - TEMU",
+            "return": "",
+            "detail": "",
+            "status": "Commandé"
+          },
+          {
+            "name": "Jeux Coopératifs",
+            "provider": "DECORATION",
+            "amount": 5.04,
+            "pickup": "Reception 29/04 - TEMU",
+            "return": "",
+            "detail": "",
+            "status": "Commandé"
+          },
+          {
+            "name": "Toile de fond 2D",
+            "provider": "DECORATION",
+            "amount": 9.19,
+            "pickup": "Reception 29/04 - TEMU",
+            "return": "",
+            "detail": "",
+            "status": "Commandé"
+          },
+          {
+            "name": "Jeux lancer d'anneaux",
+            "provider": "DECORATION",
+            "amount": 3.77,
+            "pickup": "Reception 29/04 - TEMU",
+            "return": "",
+            "detail": "",
+            "status": "Commandé"
+          },
+          {
+            "name": "Livre de Coloriage",
+            "provider": "DECORATION",
+            "amount": 5.04,
+            "pickup": "Reception 29/04 - TEMU",
+            "return": "",
+            "detail": "",
+            "status": "Commandé"
+          },
+          {
+            "name": "Carnet a croquis bande dessiné",
+            "provider": "DECORATION",
+            "amount": 2.16,
+            "pickup": "Reception 29/04 - TEMU",
+            "return": "",
+            "detail": "",
+            "status": "Commandé"
+          },
+          {
+            "name": "Tshirt Anniversaire",
+            "provider": "DECORATION",
+            "amount": 4.43,
+            "pickup": "Reception 29/04 - TEMU",
+            "return": "",
+            "detail": "",
+            "status": "Commandé"
+          },
+          {
+            "name": "Décoration gateau",
+            "provider": "DECORATION",
+            "amount": 0.89,
+            "pickup": "Reception 29/04 - TEMU",
+            "return": "",
+            "detail": "",
+            "status": "Commandé"
+          },
+          {
+            "name": "Livre objet caché",
+            "provider": "DECORATION",
+            "amount": 1.88,
+            "pickup": "Reception 29/04 - TEMU",
+            "return": "",
+            "detail": "",
+            "status": "Commandé"
+          },
+          {
+            "name": "Domino",
+            "provider": "DECORATION",
+            "amount": 2.17,
+            "pickup": "Reception 29/04 - TEMU",
+            "return": "",
+            "detail": "",
+            "status": "Commandé"
+          },
+          {
+            "name": "Lots 75 assiettes  + 75 petites assiettes + 75 serviettes + 75 gobelets",
+            "provider": "DECORATION",
+            "amount": 34.23,
+            "pickup": "Reception 29/04 - TEMU",
+            "return": "",
+            "detail": "",
+            "status": "Commandé"
+          },
+          {
+            "name": "Lots 40 plateaux galettes",
+            "provider": "DECORATION",
+            "amount": 8.19,
+            "pickup": "Reception 29/04 - TEMU",
+            "return": "",
+            "detail": "",
+            "status": "Commandé"
+          },
+          {
+            "name": "Nappe Blanche x2",
+            "provider": "DECORATION",
+            "amount": 15.98,
+            "pickup": "Achat 22/04 - CENTRAKOR",
+            "return": "",
+            "detail": "",
+            "status": "Commandé"
+          },
+          {
+            "name": "Couverts (Couteau, cuillere et fourchette",
+            "provider": "DECORATION",
+            "amount": 28.44,
+            "pickup": "Achat 22/04 - CENTRAKOR",
+            "return": "",
+            "detail": "",
+            "status": "Commandé"
+          },
+          {
+            "name": "Labyrinthes puzzles",
+            "provider": "DECORATION",
+            "amount": 2.58,
+            "pickup": "Reception 29/04 - TEMU",
+            "return": "",
+            "detail": "",
+            "status": "Commandé"
+          },
+          {
+            "name": "Plat 2D pour photo",
+            "provider": "DECORATION",
+            "amount": 4.18,
+            "pickup": "Reception 29/04 - TEMU",
+            "return": "",
+            "detail": "",
+            "status": "Commandé"
+          },
+          {
+            "name": "Bannière 2 D pergola",
+            "provider": "DECORATION",
+            "amount": 5.95,
+            "pickup": "Reception 29/04 - TEMU",
+            "return": "",
+            "detail": "",
+            "status": "Commandé"
+          },
+          {
+            "name": "Jeu qui est ce",
+            "provider": "DECORATION",
+            "amount": 3.86,
+            "pickup": "Reception 29/04 - TEMU",
+            "return": "",
+            "detail": "",
+            "status": "Commandé"
+          },
+          {
+            "name": "Ensemble 12 paires de lunettes",
+            "provider": "DECORATION",
+            "amount": 6.87,
+            "pickup": "Reception 29/04 - TEMU",
+            "return": "",
+            "detail": "",
+            "status": "Commandé"
+          },
+          {
+            "name": "Nappe Fluorescente",
+            "provider": "DECORATION",
+            "amount": 8.64,
+            "pickup": "Reception 29/04 - TEMU",
+            "return": "",
+            "detail": "",
+            "status": "Commandé"
+          },
+          {
+            "name": "Bannière lettre HB",
+            "provider": "DECORATION",
+            "amount": 2.68,
+            "pickup": "Reception 29/04 - TEMU",
+            "return": "",
+            "detail": "",
+            "status": "Commandé"
+          },
+          {
+            "name": "BANC TABLE (4 tables bois 8 bancs 6 tables plastique)",
+            "provider": "MATERIEL - CCEG",
+            "amount": 0,
+            "pickup": "jeudi 30/04 dans l'apres midi",
+            "return": "lundi 04/05",
+            "detail": "",
+            "status": "À vérifier"
+          },
+          {
+            "name": "NumberCake (1 & 0)",
+            "provider": "MEGAMIAM - GATEAU",
+            "amount": 150,
+            "pickup": "3€ la part x 50",
+            "return": "",
+            "detail": "",
+            "status": "Commandé"
+          }
+        ]
+      },
+      "note": "Excel : repas annoncés 37 midi / 75 soir ; totaux invités 33 midi / 82 soir. À vérifier. Total source : 2 029,25 €."
+    }
+  ]
+}
