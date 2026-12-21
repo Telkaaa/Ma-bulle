@@ -1,0 +1,1445 @@
+{
+  "lines": [
+    {
+      "year": 2026,
+      "name": "Assurance Habitatiion",
+      "due": 5,
+      "type": "Prévisionnel",
+      "months": [
+        -53.25,
+        -53.25,
+        -53.25,
+        -53.25,
+        -53.25,
+        -53.25,
+        -53.25,
+        -53.25,
+        -53.25,
+        -53.25,
+        -53.25,
+        -53.25
+      ],
+      "provider": "MMA",
+      "category": "Assurances"
+    },
+    {
+      "year": 2026,
+      "name": "Assurance Voiture",
+      "due": 5,
+      "type": "Prévisionnel",
+      "months": [
+        -62.25,
+        -62.25,
+        -62.25,
+        -62.25,
+        -62.25,
+        -62.25,
+        -62.25,
+        -62.25,
+        -62.25,
+        -62.25,
+        -62.25,
+        -62.25
+      ],
+      "provider": "MMA",
+      "category": "Assurances"
+    },
+    {
+      "year": 2026,
+      "name": "Assurance Protection juridique",
+      "due": 5,
+      "type": "Prévisionnel",
+      "months": [
+        -8.75,
+        -8.75,
+        -8.75,
+        -8.75,
+        -8.75,
+        -8.75,
+        -8.75,
+        -8.75,
+        -8.75,
+        -8.75,
+        -8.75,
+        -8.75
+      ],
+      "provider": "MMA",
+      "category": "Assurances"
+    },
+    {
+      "year": 2026,
+      "name": "Assurance Enfants",
+      "due": "/",
+      "type": "Prévisionnel",
+      "months": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        -26,
+        0,
+        0,
+        0,
+        0
+      ],
+      "provider": "",
+      "category": "Assurances"
+    },
+    {
+      "year": 2026,
+      "name": "Virements Romain",
+      "due": 30,
+      "type": "Prévisionnel",
+      "months": [
+        1400,
+        1400,
+        1400,
+        1400,
+        1400,
+        1400,
+        1400,
+        1400,
+        1400,
+        1400,
+        1400,
+        1400
+      ],
+      "provider": "",
+      "category": "Revenus"
+    },
+    {
+      "year": 2026,
+      "name": "Virements  Katell",
+      "due": 5,
+      "type": "Prévisionnel",
+      "months": [
+        1000,
+        1000,
+        1000,
+        1000,
+        1000,
+        1000,
+        1000,
+        1000,
+        1000,
+        1000,
+        1000,
+        1000
+      ],
+      "provider": "",
+      "category": "Revenus"
+    },
+    {
+      "year": 2026,
+      "name": "Box",
+      "due": 28,
+      "type": "Prévisionnel",
+      "months": [
+        -15.99,
+        -15.99,
+        -15.99,
+        -15.99,
+        -15.99,
+        -15.99,
+        -15.99,
+        -15.99,
+        -15.99,
+        -15.99,
+        -15.99,
+        -15.99
+      ],
+      "provider": "SOSH",
+      "category": "Autres"
+    },
+    {
+      "year": 2026,
+      "name": "Portable",
+      "due": 17,
+      "type": "Prévisionnel",
+      "months": [
+        -36,
+        -36,
+        -36,
+        -36,
+        -36,
+        -36,
+        -36,
+        -36,
+        -36,
+        -36,
+        -36,
+        -36
+      ],
+      "provider": "SOSH",
+      "category": "Autres"
+    },
+    {
+      "year": 2026,
+      "name": "IPTV",
+      "due": 16,
+      "type": "Prévisionnel",
+      "months": [
+        0,
+        0,
+        -50,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "provider": "Amabox",
+      "category": "Autres"
+    },
+    {
+      "year": 2026,
+      "name": "Electricité",
+      "due": 5,
+      "type": "Prévisionnel",
+      "months": [
+        -87,
+        -87,
+        -87,
+        -87,
+        -87,
+        -87,
+        -87,
+        -87,
+        -87,
+        -87,
+        -87,
+        -87
+      ],
+      "provider": "MINT",
+      "category": "Autres"
+    },
+    {
+      "year": 2026,
+      "name": "Eau",
+      "due": 5,
+      "type": "Prévisionnel",
+      "months": [
+        0,
+        -23.6,
+        -23.6,
+        -23.6,
+        -23.6,
+        -23.6,
+        -23.6,
+        -23.6,
+        -23.6,
+        -23.6,
+        -23.6,
+        -23.6
+      ],
+      "provider": "Véolia",
+      "category": "Logement"
+    },
+    {
+      "year": 2026,
+      "name": "Prêt Maison",
+      "due": 15,
+      "type": "Prévisionnel",
+      "months": [
+        -563.95,
+        -563.95,
+        -563.95,
+        -563.95,
+        -563.95,
+        -563.95,
+        -563.95,
+        -563.95,
+        -563.95,
+        -563.95,
+        -563.95,
+        -563.95
+      ],
+      "provider": "CA",
+      "category": "Logement"
+    },
+    {
+      "year": 2026,
+      "name": "Prêt Travaux",
+      "due": 15,
+      "type": "Prévisionnel",
+      "months": [
+        -200.69,
+        -200.69,
+        -200.69,
+        -200.69,
+        -200.69,
+        -200.69,
+        -200.69,
+        -200.69,
+        -200.69,
+        -200.69,
+        -200.69,
+        -200.69
+      ],
+      "provider": "CA",
+      "category": "Autres"
+    },
+    {
+      "year": 2026,
+      "name": "Prêt tout habitat",
+      "due": 15,
+      "type": "Prévisionnel",
+      "months": [
+        -37.69,
+        -37.69,
+        -37.69,
+        -37.69,
+        -37.69,
+        -37.69,
+        -37.69,
+        -37.69,
+        -37.69,
+        -37.69,
+        -37.69,
+        -37.69
+      ],
+      "provider": "",
+      "category": "Logement"
+    },
+    {
+      "year": 2026,
+      "name": "Assurance Prêt",
+      "due": 15,
+      "type": "Prévisionnel",
+      "months": [
+        -38.56,
+        -38.56,
+        -38.56,
+        -38.56,
+        -38.56,
+        -38.56,
+        -38.56,
+        -38.56,
+        -38.56,
+        -38.56,
+        -38.56,
+        -38.56
+      ],
+      "provider": "CA",
+      "category": "Assurances"
+    },
+    {
+      "year": 2026,
+      "name": "Redevance Déchets",
+      "due": 30,
+      "type": "Prévisionnel",
+      "months": [
+        0,
+        0,
+        -133.92,
+        0,
+        0,
+        0,
+        0,
+        0,
+        -133.92,
+        0,
+        0,
+        0
+      ],
+      "provider": "Trésor Publique",
+      "category": "Autres"
+    },
+    {
+      "year": 2026,
+      "name": "Pelets",
+      "due": "/",
+      "type": "Prévisionnel",
+      "months": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        -200,
+        0
+      ],
+      "provider": "",
+      "category": "Autres"
+    },
+    {
+      "year": 2026,
+      "name": "Micro-Station",
+      "due": "/",
+      "type": "Prévisionnel",
+      "months": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        -125,
+        0
+      ],
+      "provider": "",
+      "category": "Autres"
+    },
+    {
+      "year": 2026,
+      "name": "Courses",
+      "due": "/",
+      "type": "Prévisionnel",
+      "months": [
+        -650,
+        -650,
+        -650,
+        -650,
+        -650,
+        -650,
+        -650,
+        -650,
+        -650,
+        -650,
+        -650,
+        -650
+      ],
+      "provider": "",
+      "category": "Alimentation"
+    },
+    {
+      "year": 2026,
+      "name": "Repas Amis/ Restaurant",
+      "due": "/",
+      "type": "Prévisionnel",
+      "months": [
+        -200,
+        -200,
+        -200,
+        -200,
+        -200,
+        -200,
+        -200,
+        -200,
+        -200,
+        -200,
+        -200,
+        -200
+      ],
+      "provider": "",
+      "category": "Autres"
+    },
+    {
+      "year": 2026,
+      "name": "Taxe Foncière",
+      "due": 16,
+      "type": "Prévisionnel",
+      "months": [
+        -91,
+        -91,
+        -91,
+        -91,
+        -91,
+        -91,
+        -91,
+        -91,
+        -91,
+        -91,
+        -91,
+        -91
+      ],
+      "provider": "Trésor Publique",
+      "category": "Autres"
+    },
+    {
+      "year": 2026,
+      "name": "Centre de loisirs",
+      "due": "/",
+      "type": "Prévisionnel",
+      "months": [
+        0,
+        -253.20000000000002,
+        0,
+        -126.60000000000001,
+        0,
+        0,
+        -337.6,
+        -253.20000000000002,
+        0,
+        -126.60000000000001,
+        0,
+        -126.60000000000001
+      ],
+      "provider": "",
+      "category": "Autres"
+    },
+    {
+      "year": 2026,
+      "name": "Cadeau copain/Famille",
+      "due": "/",
+      "type": "Prévisionnel",
+      "months": [
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100,
+        -100
+      ],
+      "provider": "",
+      "category": "Logement"
+    },
+    {
+      "year": 2026,
+      "name": "Cantine Ecole",
+      "due": null,
+      "type": "Prévisionnel",
+      "months": [
+        -168.96,
+        -84.48,
+        -190.08,
+        -95.04,
+        -137.28,
+        -190.08,
+        -21.12,
+        0,
+        -179.52,
+        -105.60000000000001,
+        -179.52,
+        -116.16000000000001
+      ],
+      "provider": "Mairie",
+      "category": "Autres"
+    },
+    {
+      "year": 2026,
+      "name": "Périscolaire Ecole",
+      "due": null,
+      "type": "Prévisionnel",
+      "months": [
+        -45,
+        -45,
+        -45,
+        -45,
+        -45,
+        -45,
+        -45,
+        -45,
+        -45,
+        -45,
+        -45,
+        -45
+      ],
+      "provider": "Mairie",
+      "category": "Autres"
+    },
+    {
+      "year": 2026,
+      "name": "Photo Enfants Ecole",
+      "due": 11,
+      "type": "Prévisionnel",
+      "months": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        -60,
+        0
+      ],
+      "provider": "",
+      "category": "Autres"
+    },
+    {
+      "year": 2026,
+      "name": "Lunettes Enfants",
+      "due": 30,
+      "type": "Prévisionnel",
+      "months": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        -100,
+        0,
+        0
+      ],
+      "provider": "",
+      "category": "Autres"
+    },
+    {
+      "year": 2026,
+      "name": "Amélioration en cours (matériel)",
+      "due": null,
+      "type": "Réel",
+      "months": [
+        null,
+        -144,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "provider": "",
+      "category": "Autres"
+    },
+    {
+      "year": 2026,
+      "name": "Assurance Enfants MAE",
+      "due": "/",
+      "type": "Réel",
+      "months": [
+        0,
+        0,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "provider": "",
+      "category": "Assurances"
+    },
+    {
+      "year": 2026,
+      "name": "Assurance Habitatiion",
+      "due": 5,
+      "type": "Réel",
+      "months": [
+        -53.25,
+        -53.25,
+        -53.25,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "provider": "MMA",
+      "category": "Assurances"
+    },
+    {
+      "year": 2026,
+      "name": "Assurance Prêt",
+      "due": 3,
+      "type": "Réel",
+      "months": [
+        -38.56,
+        38.56,
+        -8.56,
+        null,
+        null,
+        null,
+        -38.56,
+        -38.56,
+        -38.56,
+        -38.56,
+        null,
+        null
+      ],
+      "provider": "CA",
+      "category": "Assurances"
+    },
+    {
+      "year": 2026,
+      "name": "Assurance Protection juridique",
+      "due": 5,
+      "type": "Réel",
+      "months": [
+        -8.75,
+        -8.75,
+        -8.75,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "provider": "MMA",
+      "category": "Assurances"
+    },
+    {
+      "year": 2026,
+      "name": "Assurance Voiture",
+      "due": 5,
+      "type": "Réel",
+      "months": [
+        -62.25,
+        -62.25,
+        -62.25,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "provider": "MMA",
+      "category": "Assurances"
+    },
+    {
+      "year": 2026,
+      "name": "Box Sosh",
+      "due": 28,
+      "type": "Réel",
+      "months": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "provider": "",
+      "category": "Autres"
+    },
+    {
+      "year": 2026,
+      "name": "Cadeau copain/Famille",
+      "due": "/",
+      "type": "Réel",
+      "months": [
+        -620,
+        -86,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "provider": "",
+      "category": "Logement"
+    },
+    {
+      "year": 2026,
+      "name": "Cantine Ecole",
+      "due": 2,
+      "type": "Réel",
+      "months": [
+        -158.4,
+        -166.04,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "provider": "Mairie",
+      "category": "Autres"
+    },
+    {
+      "year": 2026,
+      "name": "Centre de loisirs - LEO LAGRANGE",
+      "due": "/",
+      "type": "Réel",
+      "months": [
+        -253.2,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        -158.42000000000002,
+        null,
+        null,
+        null
+      ],
+      "provider": "",
+      "category": "Autres"
+    },
+    {
+      "year": 2026,
+      "name": "Courses",
+      "due": "/",
+      "type": "Réel",
+      "months": [
+        -145.04,
+        -157,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "provider": "",
+      "category": "Alimentation"
+    },
+    {
+      "year": 2026,
+      "name": "Divers/commande amazon",
+      "due": null,
+      "type": "Réel",
+      "months": [
+        null,
+        -219.6,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "provider": "",
+      "category": "Autres"
+    },
+    {
+      "year": 2026,
+      "name": "Eau - VEOLIA",
+      "due": 5,
+      "type": "Réel",
+      "months": [
+        0,
+        -25.5,
+        -25.5,
+        null,
+        null,
+        null,
+        -25.5,
+        -25.5,
+        -25.5,
+        -25.5,
+        null,
+        null
+      ],
+      "provider": "",
+      "category": "Logement"
+    },
+    {
+      "year": 2026,
+      "name": "Electricité - MINT",
+      "due": 5,
+      "type": "Réel",
+      "months": [
+        -87,
+        87,
+        -85.09,
+        -96,
+        null,
+        null,
+        -96,
+        -96,
+        -96,
+        -96,
+        -96,
+        null
+      ],
+      "provider": "",
+      "category": "Autres"
+    },
+    {
+      "year": 2026,
+      "name": "IPTV",
+      "due": 16,
+      "type": "Réel",
+      "months": [
+        0,
+        0,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "provider": "Amabox",
+      "category": "Autres"
+    },
+    {
+      "year": 2026,
+      "name": "Lunettes Enfants",
+      "due": 30,
+      "type": "Réel",
+      "months": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        null,
+        null,
+        null
+      ],
+      "provider": "",
+      "category": "Autres"
+    },
+    {
+      "year": 2026,
+      "name": "Micro-Station",
+      "due": "/",
+      "type": "Réel",
+      "months": [
+        0,
+        0,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "provider": "",
+      "category": "Autres"
+    },
+    {
+      "year": 2026,
+      "name": "Pelets",
+      "due": "/",
+      "type": "Réel",
+      "months": [
+        0,
+        0,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        -300,
+        null,
+        null
+      ],
+      "provider": "",
+      "category": "Autres"
+    },
+    {
+      "year": 2026,
+      "name": "Périscolaire Ecole",
+      "due": 2,
+      "type": "Réel",
+      "months": [
+        -81.78,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "provider": "Mairie",
+      "category": "Autres"
+    },
+    {
+      "year": 2026,
+      "name": "Photo Enfants Ecole",
+      "due": 11,
+      "type": "Réel",
+      "months": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        null,
+        null,
+        null
+      ],
+      "provider": "",
+      "category": "Autres"
+    },
+    {
+      "year": 2026,
+      "name": "Portable",
+      "due": 17,
+      "type": "Réel",
+      "months": [
+        -36,
+        -36,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "provider": "SOSH",
+      "category": "Autres"
+    },
+    {
+      "year": 2026,
+      "name": "Prêt Maison",
+      "due": 15,
+      "type": "Réel",
+      "months": [
+        -563.95,
+        -563.95,
+        null,
+        null,
+        null,
+        null,
+        -563.95,
+        -563.95,
+        -563.95,
+        -563.95,
+        null,
+        null
+      ],
+      "provider": "CA",
+      "category": "Logement"
+    },
+    {
+      "year": 2026,
+      "name": "Prêt tout habitat",
+      "due": 15,
+      "type": "Réel",
+      "months": [
+        -37.69,
+        -37.69,
+        null,
+        null,
+        null,
+        null,
+        -37.69,
+        -37.69,
+        -37.69,
+        -37.69,
+        -38.96,
+        null
+      ],
+      "provider": "",
+      "category": "Logement"
+    },
+    {
+      "year": 2026,
+      "name": "Prêt Travaux",
+      "due": 15,
+      "type": "Réel",
+      "months": [
+        -200.69,
+        -200.69,
+        null,
+        null,
+        null,
+        null,
+        -200.69,
+        -200.69,
+        -200.69,
+        -200.69,
+        null,
+        null
+      ],
+      "provider": "CA",
+      "category": "Autres"
+    },
+    {
+      "year": 2026,
+      "name": "Redevance Déchets",
+      "due": 30,
+      "type": "Réel",
+      "months": [
+        0,
+        0,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        -128.35,
+        null
+      ],
+      "provider": "Trésor Publique",
+      "category": "Autres"
+    },
+    {
+      "year": 2026,
+      "name": "Repas Amis/ Restaurant",
+      "due": "/",
+      "type": "Réel",
+      "months": [
+        -80,
+        0,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "provider": "",
+      "category": "Autres"
+    },
+    {
+      "year": 2026,
+      "name": "Taxe Foncière",
+      "due": 16,
+      "type": "Réel",
+      "months": [
+        -91,
+        -91,
+        null,
+        null,
+        null,
+        -91,
+        -91,
+        -91,
+        null,
+        null,
+        null,
+        null
+      ],
+      "provider": "Trésor Publique",
+      "category": "Autres"
+    },
+    {
+      "year": 2026,
+      "name": "Virements  Katell",
+      "due": 5,
+      "type": "Réel",
+      "months": [
+        1000,
+        1000,
+        1000,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "provider": "",
+      "category": "Revenus"
+    },
+    {
+      "year": 2026,
+      "name": "Virements Romain",
+      "due": 30,
+      "type": "Réel",
+      "months": [
+        1400,
+        1400,
+        1400,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "provider": "",
+      "category": "Revenus"
+    }
+  ],
+  "providers": [
+    {
+      "name": "Assurance Habitatiion",
+      "provider": "MMA",
+      "date": "2024-11-01"
+    },
+    {
+      "name": "Assurance Voiture",
+      "provider": "MMA",
+      "date": "2024-09-01"
+    },
+    {
+      "name": "Assurance Protection juridique",
+      "provider": "MMA",
+      "date": "2024-10-01"
+    },
+    {
+      "name": "Box",
+      "provider": "SOSH",
+      "date": null
+    },
+    {
+      "name": "Portable",
+      "provider": "SOSH",
+      "date": null
+    },
+    {
+      "name": "IPTV",
+      "provider": "Amabox",
+      "date": "2025-03-16"
+    },
+    {
+      "name": "Electricité",
+      "provider": "MINT",
+      "date": "2025-03-01"
+    },
+    {
+      "name": "Eau",
+      "provider": "Véolia",
+      "date": "2023-01-01"
+    },
+    {
+      "name": "Prêt Maison",
+      "provider": "CA",
+      "date": null
+    },
+    {
+      "name": "Prêt Travaux",
+      "provider": "CA",
+      "date": null
+    },
+    {
+      "name": "Assurance Prêt",
+      "provider": "CA",
+      "date": null
+    },
+    {
+      "name": "Redevance Déchets",
+      "provider": "Trésor Publique",
+      "date": null
+    },
+    {
+      "name": "Taxe Foncière",
+      "provider": "Trésor Publique",
+      "date": null
+    },
+    {
+      "name": "Cantine Ecole",
+      "provider": "Mairie",
+      "date": null
+    },
+    {
+      "name": "Périscolaire Ecole",
+      "provider": "Mairie",
+      "date": null
+    }
+  ],
+  "personal": [
+    {
+      "name": "Vetements Enfants",
+      "category": "Enfants",
+      "debit": -50,
+      "credit": null,
+      "provider": "Divers",
+      "person": "Katell"
+    },
+    {
+      "name": "Revenus ",
+      "category": "Banque",
+      "debit": 0,
+      "credit": 2000,
+      "provider": "CCEG",
+      "person": "Katell"
+    },
+    {
+      "name": "Carte bancaire",
+      "category": "Banque",
+      "debit": -3.83,
+      "credit": null,
+      "provider": "CA",
+      "person": "Katell"
+    },
+    {
+      "name": "Chèque Vacances",
+      "category": "loisirs",
+      "debit": -33.333333333333336,
+      "credit": null,
+      "provider": null,
+      "person": "Katell"
+    },
+    {
+      "name": "Virement Automatique",
+      "category": "Banque",
+      "debit": -20,
+      "credit": null,
+      "provider": null,
+      "person": "Katell"
+    },
+    {
+      "name": "Virement Automatique",
+      "category": "Banque",
+      "debit": -1000,
+      "credit": null,
+      "provider": null,
+      "person": "Katell"
+    },
+    {
+      "name": "Manucure",
+      "category": "Loisirs",
+      "debit": -30,
+      "credit": null,
+      "provider": null,
+      "person": "Katell"
+    },
+    {
+      "name": "Carburant",
+      "category": "Transport",
+      "debit": -240,
+      "credit": null,
+      "provider": null,
+      "person": "Katell"
+    },
+    {
+      "name": "Préfon",
+      "category": "Retraite",
+      "debit": -64.5,
+      "credit": null,
+      "provider": null,
+      "person": "Katell"
+    },
+    {
+      "name": "Revenus ",
+      "category": "Banque",
+      "debit": 0,
+      "credit": 2900,
+      "provider": "Dalkia",
+      "person": "Romain"
+    },
+    {
+      "name": "Courses apoint",
+      "category": "Repas",
+      "debit": -150,
+      "credit": null,
+      "provider": null,
+      "person": "Romain"
+    },
+    {
+      "name": "Repas midi",
+      "category": "Repas",
+      "debit": -200,
+      "credit": null,
+      "provider": null,
+      "person": "Romain"
+    },
+    {
+      "name": "Virement Automatique Enfants",
+      "category": "Banque",
+      "debit": -20,
+      "credit": null,
+      "provider": null,
+      "person": "Romain"
+    },
+    {
+      "name": "Virement Automatique Foyer",
+      "category": "Banque",
+      "debit": -1400,
+      "credit": null,
+      "provider": null,
+      "person": "Romain"
+    },
+    {
+      "name": "Mutuelle",
+      "category": "Santé",
+      "debit": -130,
+      "credit": null,
+      "provider": "Filet Allard",
+      "person": "Romain"
+    },
+    {
+      "name": "Total/Balance",
+      "category": null,
+      "debit": -3341.6633333333334,
+      "credit": 4900,
+      "provider": 1558.3366666666666,
+      "person": null
+    }
+  ],
+  "goals": [],
+  "other": []
+}
