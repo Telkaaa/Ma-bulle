@@ -1,0 +1,863 @@
+{
+  "records": [
+    {
+      "person": "Romain",
+      "date": "2020-02-21",
+      "specialty": "Ostéopathe",
+      "name": "Dr TESSIER",
+      "detail": "Remplacant Dr PERVEZ",
+      "end": "",
+      "status": "Effectué"
+    },
+    {
+      "person": "Romain",
+      "date": "2021-04-26",
+      "specialty": "Ostéopathe",
+      "name": "Dr PERVEZ",
+      "detail": "Douleur dos",
+      "end": "",
+      "status": "Effectué"
+    },
+    {
+      "person": "Romain",
+      "date": "2022-02-14",
+      "specialty": "Ostéopathe",
+      "name": "Dr PERVEZ",
+      "detail": "Douleur dos",
+      "end": "",
+      "status": "Effectué"
+    },
+    {
+      "person": "Romain",
+      "date": "2022-10-24",
+      "specialty": "Ostéopathe",
+      "name": "Dr PERVEZ",
+      "detail": "Douleur dos",
+      "end": "",
+      "status": "Effectué"
+    },
+    {
+      "person": "Romain",
+      "date": "2025-02-01",
+      "specialty": "Dentiste",
+      "name": "Dr",
+      "detail": "Suivi Annuel",
+      "end": "2026-02-01",
+      "status": "Effectué"
+    },
+    {
+      "person": "Katell",
+      "date": "2026-10-01",
+      "specialty": "Gynécologue",
+      "name": "Dr GOBIN",
+      "detail": "Essai pose non conclutant - pillule",
+      "end": "2027-10-01",
+      "status": "Effectué"
+    },
+    {
+      "person": "Katell",
+      "date": "2026-09-24",
+      "specialty": "Gynécologue",
+      "name": "Dr GOBIN",
+      "detail": "Retrait stérilet",
+      "end": "",
+      "status": "Effectué"
+    },
+    {
+      "person": "Katell",
+      "date": "2026-02-16",
+      "specialty": "Medecin",
+      "name": "Dr ANEX",
+      "detail": "Bilan sanguin, Antadys Annuel + Xanax",
+      "end": "",
+      "status": "Effectué"
+    },
+    {
+      "person": "Katell",
+      "date": "2026-01-26",
+      "specialty": "Ophtalmologue",
+      "name": "Dr SAVOUREL",
+      "detail": "Renouvellement paire",
+      "end": "2028-01-01",
+      "status": "Effectué"
+    },
+    {
+      "person": "Katell",
+      "date": "2025-12-09",
+      "specialty": "Dentiste",
+      "name": "Dr SECHER",
+      "detail": "Suivi Annuel",
+      "end": "2026-12-01",
+      "status": "Effectué"
+    },
+    {
+      "person": "Katell",
+      "date": "2025-07-15",
+      "specialty": "Medecin",
+      "name": "Dr ANEX",
+      "detail": "Prescription arret Maladie + Xanax",
+      "end": "",
+      "status": "Effectué"
+    },
+    {
+      "person": "Katell",
+      "date": "2025-03-06",
+      "specialty": "Gynécologue",
+      "name": "Dr GOBIN",
+      "detail": "Première consultation/Bilan + Frottis ok",
+      "end": "",
+      "status": "Effectué"
+    },
+    {
+      "person": "Katell",
+      "date": "2023-07-07",
+      "specialty": "Ophtalmologue",
+      "name": "Dr BERARU",
+      "detail": "Suivi vision",
+      "end": "2025-07-01",
+      "status": "Effectué"
+    },
+    {
+      "person": "Katell",
+      "date": "2022-01-18",
+      "specialty": "Medecin",
+      "name": "Dr ANEX",
+      "detail": "Vaccination COVID",
+      "end": "",
+      "status": "Effectué"
+    },
+    {
+      "person": "Katell",
+      "date": "2021-07-19",
+      "specialty": "Ophtalmologue",
+      "name": "Dr TEFFAUD",
+      "detail": "Suivi Annuel",
+      "end": "",
+      "status": "Effectué"
+    },
+    {
+      "person": "Katell",
+      "date": "2021-07-19",
+      "specialty": "Medecin",
+      "name": "Dr ANEX",
+      "detail": "Première vaccination COVID",
+      "end": "",
+      "status": "Effectué"
+    },
+    {
+      "person": "Katell",
+      "date": "2021-05-27",
+      "specialty": "Ophtalmologue",
+      "name": "Dr BERARU",
+      "detail": "Première consultation/Bilan",
+      "end": "2023-05-01",
+      "status": "Effectué"
+    },
+    {
+      "person": "Katell",
+      "date": "2021-04-29",
+      "specialty": "Ostéopathe",
+      "name": "Dr PERVEZ",
+      "detail": "Première consultation/Bilan",
+      "end": "",
+      "status": "Effectué"
+    },
+    {
+      "person": "Katell",
+      "date": "2021-03-09",
+      "specialty": "Echographie",
+      "name": "Dr MOUNIER",
+      "detail": "Douleur abdomen",
+      "end": "",
+      "status": "Effectué"
+    },
+    {
+      "person": "Liam",
+      "date": "2026-11-25",
+      "specialty": "Ophtalmologue",
+      "name": "Mr SAVOUREL",
+      "detail": "Suivi vision, prochaine avec gouttes",
+      "end": "2027-11-01",
+      "status": "Effectué"
+    },
+    {
+      "person": "Liam",
+      "date": "2026-09-29",
+      "specialty": "Medecin",
+      "name": "Dr ANEX",
+      "detail": "Otite",
+      "end": "",
+      "status": "Effectué"
+    },
+    {
+      "person": "Liam",
+      "date": "2026-05-13",
+      "specialty": "Dentiste",
+      "name": "Dr Aboukalil",
+      "detail": "Suivi Annuel",
+      "end": "2027-05-01",
+      "status": "Effectué"
+    },
+    {
+      "person": "Liam",
+      "date": "2026-01-28",
+      "specialty": "Medecin",
+      "name": "Dr ANEX",
+      "detail": "Suivi Ritaline",
+      "end": "",
+      "status": "Effectué"
+    },
+    {
+      "person": "Liam",
+      "date": "2025-11-21",
+      "specialty": "Medecin",
+      "name": "Dr CAILLET (rempl)",
+      "detail": "Fausse Otite",
+      "end": "",
+      "status": "Effectué"
+    },
+    {
+      "person": "Liam",
+      "date": "2025-10-01",
+      "specialty": "Ophtalmologue",
+      "name": "Mr SAVOUREL",
+      "detail": "Suivi vision",
+      "end": "2026-10-01",
+      "status": "Effectué"
+    },
+    {
+      "person": "Liam",
+      "date": "2025-06-25",
+      "specialty": "Ophtalmologue",
+      "name": "Mr SAVOUREL",
+      "detail": "Première consultation",
+      "end": "2025-10-01",
+      "status": "Effectué"
+    },
+    {
+      "person": "Liam",
+      "date": "2025-01-07",
+      "specialty": "Dentiste",
+      "name": "Dr Aboukalil",
+      "detail": "Suivi Annuel",
+      "end": "2026-01-01",
+      "status": "Effectué"
+    },
+    {
+      "person": "Liam",
+      "date": "2024-03-26",
+      "specialty": "Ophtalmologuue",
+      "name": "Dr LABROUSSE",
+      "detail": "Suivi vision avec goutte",
+      "end": "",
+      "status": "Effectué"
+    },
+    {
+      "person": "Liam",
+      "date": "2024-03-13",
+      "specialty": "Orthoptiste",
+      "name": "Dr BOUAUD",
+      "detail": "Fin Bilan orthoptiste",
+      "end": "",
+      "status": "Effectué"
+    },
+    {
+      "person": "Liam",
+      "date": "2024-02-02",
+      "specialty": "ORL",
+      "name": "Dr MACE",
+      "detail": "Bilan auditive ok",
+      "end": "",
+      "status": "Effectué"
+    },
+    {
+      "person": "Liam",
+      "date": "2024-01-22",
+      "specialty": "Ecole",
+      "name": "",
+      "detail": "Equipe éducative",
+      "end": "",
+      "status": "Effectué"
+    },
+    {
+      "person": "Liam",
+      "date": "2023-11-20",
+      "specialty": "Neuro-pédiatre",
+      "name": "Dr POIGNANT",
+      "detail": "Mise en place RITALINE 20mg",
+      "end": "",
+      "status": "Effectué"
+    },
+    {
+      "person": "Liam",
+      "date": "2023-10-24",
+      "specialty": "Cardiologue",
+      "name": "Dr PASCAL",
+      "detail": "Test cardiaque RITALINE",
+      "end": "",
+      "status": "Effectué"
+    },
+    {
+      "person": "Liam",
+      "date": "2023-10-18",
+      "specialty": "Dentiste",
+      "name": "Dr Aboukalil",
+      "detail": "Suivi Annuel",
+      "end": "2024-10-18",
+      "status": "Effectué"
+    },
+    {
+      "person": "Liam",
+      "date": "2023-10-04",
+      "specialty": "Neuro-pédiatre",
+      "name": "Dr POIGNANT",
+      "detail": "Confirmation TDAH",
+      "end": "",
+      "status": "Effectué"
+    },
+    {
+      "person": "Liam",
+      "date": "2023-09-13",
+      "specialty": "Orthoptiste",
+      "name": "Dr BOUAUD",
+      "detail": "Suivi cache/filtre",
+      "end": "2024-03-13",
+      "status": "Effectué"
+    },
+    {
+      "person": "Liam",
+      "date": "2023-06-22",
+      "specialty": "Ecole",
+      "name": "",
+      "detail": "Equipe éducative",
+      "end": "",
+      "status": "Effectué"
+    },
+    {
+      "person": "Liam",
+      "date": "2023-05-24",
+      "specialty": "Orthoptiste",
+      "name": "Dr BOUAUD",
+      "detail": "Suivi cache/filtre",
+      "end": "2023-09-13",
+      "status": "Effectué"
+    },
+    {
+      "person": "Liam",
+      "date": "2023-05-01",
+      "specialty": "Neuropsychologue",
+      "name": "Dr PENEAU",
+      "detail": "Bilan neuropsy TDAH à confirmer",
+      "end": "",
+      "status": "Effectué"
+    },
+    {
+      "person": "Liam",
+      "date": "2023-03-15",
+      "specialty": "Orthoptiste",
+      "name": "Dr BOUAUD",
+      "detail": "Suivi cache/filtre",
+      "end": "2023-05-24",
+      "status": "Effectué"
+    },
+    {
+      "person": "Liam",
+      "date": "2023-01-01",
+      "specialty": "Art-thérapeute",
+      "name": "Mme LUSSON",
+      "detail": "4 séances ( anxieux scolaire)",
+      "end": "",
+      "status": "Effectué"
+    },
+    {
+      "person": "Liam",
+      "date": "2022-12-07",
+      "specialty": "Orthoptiste",
+      "name": "Dr BOUAUD",
+      "detail": "Suivi cache/filtre",
+      "end": "2023-03-15",
+      "status": "Effectué"
+    },
+    {
+      "person": "Liam",
+      "date": "2022-11-02",
+      "specialty": "ORL",
+      "name": "Dr MACE",
+      "detail": "Saignement du nez",
+      "end": "",
+      "status": "Effectué"
+    },
+    {
+      "person": "Liam",
+      "date": "2022-10-25",
+      "specialty": "Ophtalmologuue",
+      "name": "Dr LABROUSSE",
+      "detail": "Suivi vision",
+      "end": "2024-03-26",
+      "status": "Effectué"
+    },
+    {
+      "person": "Liam",
+      "date": "2022-10-25",
+      "specialty": "Medecin",
+      "name": "Dr ANEX",
+      "detail": "Bilan neuropsy à faire",
+      "end": "",
+      "status": "Effectué"
+    },
+    {
+      "person": "Liam",
+      "date": "2022-09-28",
+      "specialty": "Ophtalmologuue",
+      "name": "Dr LABROUSSE",
+      "detail": "Suivi vision",
+      "end": "2022-10-25",
+      "status": "Effectué"
+    },
+    {
+      "person": "Liam",
+      "date": "2022-09-14",
+      "specialty": "Orthoptiste",
+      "name": "Dr BOUAUD",
+      "detail": "Suivi cache/filtre",
+      "end": "2022-12-07",
+      "status": "Effectué"
+    },
+    {
+      "person": "Liam",
+      "date": "2022-07-20",
+      "specialty": "Orthoptiste",
+      "name": "Dr BOUAUD",
+      "detail": "Suivi cache/filtre",
+      "end": "2022-09-14",
+      "status": "Effectué"
+    },
+    {
+      "person": "Liam",
+      "date": "2022-06-01",
+      "specialty": "Orthoptiste",
+      "name": "Dr BOUAUD",
+      "detail": "Suivi cache/filtre",
+      "end": "2022-07-20",
+      "status": "Effectué"
+    },
+    {
+      "person": "Liam",
+      "date": "2022-04-15",
+      "specialty": "Orthoptiste",
+      "name": "Dr BOUAUD",
+      "detail": "Suivi cache/filtre",
+      "end": "2022-06-01",
+      "status": "Effectué"
+    },
+    {
+      "person": "Liam",
+      "date": "2022-03-09",
+      "specialty": "Orthoptiste",
+      "name": "Dr BOUAUD",
+      "detail": "Suivi cache/filtre",
+      "end": "2022-04-15",
+      "status": "Effectué"
+    },
+    {
+      "person": "Liam",
+      "date": "2022-03-09",
+      "specialty": "Ophtalmologuue",
+      "name": "Dr LABROUSSE",
+      "detail": "Suivi vision",
+      "end": "2022-09-28",
+      "status": "Effectué"
+    },
+    {
+      "person": "Liam",
+      "date": "2021-10-01",
+      "specialty": "Psychomotricienne",
+      "name": "Dr KAPPS",
+      "detail": "Bilan psychomoteur",
+      "end": "",
+      "status": "Effectué"
+    },
+    {
+      "person": "Liam",
+      "date": "2021-08-30",
+      "specialty": "Ophtalmologuue",
+      "name": "Dr LABROUSSE",
+      "detail": "Suivi vision",
+      "end": "2022-03-09",
+      "status": "Effectué"
+    },
+    {
+      "person": "Liam",
+      "date": "2021-07-20",
+      "specialty": "PMI",
+      "name": "",
+      "detail": "Suivi psychomoteur",
+      "end": "",
+      "status": "Effectué"
+    },
+    {
+      "person": "Liam",
+      "date": "2021-03-17",
+      "specialty": "Ophtalmologuue",
+      "name": "Dr LABROUSSE",
+      "detail": "Goutte yeux",
+      "end": "2021-08-30",
+      "status": "Effectué"
+    },
+    {
+      "person": "Liam",
+      "date": "2021-03-01",
+      "specialty": "Ophtalmologuue",
+      "name": "Dr LABROUSSE",
+      "detail": "Première consultation",
+      "end": "2021-03-17",
+      "status": "Effectué"
+    },
+    {
+      "person": "Liam",
+      "date": "2020-07-09",
+      "specialty": "Ostéopathe",
+      "name": "Dr PERVEZ",
+      "detail": "Première consultation",
+      "end": "",
+      "status": "Effectué"
+    },
+    {
+      "person": "Liam",
+      "date": "2019-08-05",
+      "specialty": "Allergologue",
+      "name": "Dr PREZELIN",
+      "detail": "Recherche allergie",
+      "end": "",
+      "status": "Effectué"
+    },
+    {
+      "person": "Liam",
+      "date": "2019-02-13",
+      "specialty": "ORL",
+      "name": "Dr MACE",
+      "detail": "???",
+      "end": "",
+      "status": "Effectué"
+    },
+    {
+      "person": "Liam",
+      "date": "2019-02-06",
+      "specialty": "ORL",
+      "name": "Dr MACE",
+      "detail": "???",
+      "end": "",
+      "status": "Effectué"
+    },
+    {
+      "person": "Liam",
+      "date": "2018-12-13",
+      "specialty": "ORL",
+      "name": "Dr MACE",
+      "detail": "???",
+      "end": "",
+      "status": "Effectué"
+    },
+    {
+      "person": "Liam",
+      "date": "2017-05-04",
+      "specialty": "ORL",
+      "name": "Dr MACE",
+      "detail": "???",
+      "end": "",
+      "status": "Effectué"
+    },
+    {
+      "person": "Lola",
+      "date": "2021-05-19",
+      "specialty": "Ostéopathe",
+      "name": "Dr PERVEZ",
+      "detail": "Première consultation",
+      "end": "",
+      "status": "Effectué"
+    },
+    {
+      "person": "Lola",
+      "date": "2024-01-04",
+      "specialty": "Orthoptiste",
+      "name": "Mme BOTHEREL",
+      "detail": "Suivi filtre/cache",
+      "end": "2025-04-05",
+      "status": "Effectué"
+    },
+    {
+      "person": "Lola",
+      "date": "2024-07-08",
+      "specialty": "Ophtalmologue",
+      "name": "Dr SAVOUREL",
+      "detail": "Première consultation",
+      "end": "2024-07-10",
+      "status": "Effectué"
+    },
+    {
+      "person": "Lola",
+      "date": "2024-07-10",
+      "specialty": "Ophtalmologue",
+      "name": "Dr SAVOUREL",
+      "detail": "Avec goutte",
+      "end": "",
+      "status": "Effectué"
+    },
+    {
+      "person": "Lola",
+      "date": "2024-07-12",
+      "specialty": "Orthoptiste",
+      "name": "Mme BOTHEREL",
+      "detail": "Première consultation",
+      "end": "2024-08-06",
+      "status": "Effectué"
+    },
+    {
+      "person": "Lola",
+      "date": "2024-08-06",
+      "specialty": "Orthoptiste",
+      "name": "Mme BOTHEREL",
+      "detail": "Suivi filtre/cache",
+      "end": "2024-08-31",
+      "status": "Effectué"
+    },
+    {
+      "person": "Lola",
+      "date": "2024-08-31",
+      "specialty": "Orthoptiste",
+      "name": "Mme BOTHEREL",
+      "detail": "Suivi filtre/cache",
+      "end": "2024-09-28",
+      "status": "Effectué"
+    },
+    {
+      "person": "Lola",
+      "date": "2024-09-28",
+      "specialty": "Orthoptiste",
+      "name": "Mme BOTHEREL",
+      "detail": "Suivi filtre/cache",
+      "end": "2024-11-16",
+      "status": "Effectué"
+    },
+    {
+      "person": "Lola",
+      "date": "2024-11-16",
+      "specialty": "Orthoptiste",
+      "name": "Mme BOTHEREL",
+      "detail": "Suivi filtre/cache",
+      "end": "2024-01-04",
+      "status": "Effectué"
+    },
+    {
+      "person": "Lola",
+      "date": "2025-04-05",
+      "specialty": "Orthoptiste",
+      "name": "Mme BOTHEREL",
+      "detail": "Suivi filtre/cache",
+      "end": "2025-06-14",
+      "status": "Effectué"
+    },
+    {
+      "person": "Lola",
+      "date": "2025-06-14",
+      "specialty": "Orthoptiste",
+      "name": "Mme BOTHEREL",
+      "detail": "Suivi filtre/cache",
+      "end": "2025-09-24",
+      "status": "Effectué"
+    },
+    {
+      "person": "Lola",
+      "date": "2025-09-24",
+      "specialty": "Orthoptiste",
+      "name": "Mme BOTHEREL",
+      "detail": "Suivi filtre/cache",
+      "end": "2025-11-12",
+      "status": "Effectué"
+    },
+    {
+      "person": "Lola",
+      "date": "2025-10-01",
+      "specialty": "Ophtalmologue",
+      "name": "Mr SAVOUREL",
+      "detail": "Suivi vision",
+      "end": "2026-03-23",
+      "status": "Effectué"
+    },
+    {
+      "person": "Lola",
+      "date": "2025-11-12",
+      "specialty": "Orthoptiste",
+      "name": "Mme BOTHEREL",
+      "detail": "Suivi filtre/cache",
+      "end": "2026-01-05",
+      "status": "Effectué"
+    },
+    {
+      "person": "Lola",
+      "date": "2026-01-05",
+      "specialty": "Orthoptiste",
+      "name": "Mme BOTHEREL",
+      "detail": "Suivi filtre/cache",
+      "end": "2026-03-04",
+      "status": "Effectué"
+    },
+    {
+      "person": "Lola",
+      "date": "2023-10-18",
+      "specialty": "Dentiste",
+      "name": "Dr Aboukalil",
+      "detail": "Suivi Annuel",
+      "end": "2024-10-18",
+      "status": "Effectué"
+    },
+    {
+      "person": "Lola",
+      "date": "2026-03-04",
+      "specialty": "Orthoptiste",
+      "name": "Mme BOTHEREL",
+      "detail": "Suivi filtre/cache",
+      "end": "",
+      "status": "Effectué"
+    },
+    {
+      "person": "Lola",
+      "date": "2026-10-27",
+      "specialty": "Orthoptiste",
+      "name": "Mme BOTHEREL",
+      "detail": "Suivi filtre/cache",
+      "end": "",
+      "status": "Effectué"
+    },
+    {
+      "person": "Lola",
+      "date": "2026-03-23",
+      "specialty": "Ophtalmologue",
+      "name": "Mr SAVOUREL",
+      "detail": "Suivi vision",
+      "end": "2027-03-01",
+      "status": "Effectué"
+    },
+    {
+      "person": "Lola",
+      "date": "2026-05-13",
+      "specialty": "Dentiste",
+      "name": "Dr Aboukalil",
+      "detail": "Suivi Annuel",
+      "end": "2027-05-01",
+      "status": "Effectué"
+    },
+    {
+      "person": "Lola",
+      "date": "2025-01-07",
+      "specialty": "Dentiste",
+      "name": "Dr Aboukalil",
+      "detail": "Suivi Annuel",
+      "end": "2026-01-01",
+      "status": "Effectué"
+    }
+  ],
+  "practitioners": [
+    {
+      "specialty": "Généraliste",
+      "name": "Dr ANEX",
+      "city": "Héric",
+      "contact": "",
+      "doctolib": "non",
+      "site": ""
+    },
+    {
+      "specialty": "Orthoptiste",
+      "name": "Mme BOTHOREL",
+      "city": "Héric",
+      "contact": "/",
+      "doctolib": "oui",
+      "site": "/"
+    },
+    {
+      "specialty": "Ophtalmologue",
+      "name": "Dr SAVOUREL",
+      "city": "Nort sur Erdre",
+      "contact": "/",
+      "doctolib": "oui",
+      "site": "/"
+    },
+    {
+      "specialty": "Dentiste",
+      "name": "",
+      "city": "",
+      "contact": "",
+      "doctolib": "",
+      "site": ""
+    },
+    {
+      "specialty": "Gynécologue",
+      "name": "Dr GOBIN",
+      "city": "Nort sur Erdre",
+      "contact": "/",
+      "doctolib": "oui",
+      "site": "/"
+    },
+    {
+      "specialty": "ORL",
+      "name": "Dr Macé",
+      "city": "Saint-Herblain",
+      "contact": "/",
+      "doctolib": "oui",
+      "site": "/"
+    },
+    {
+      "specialty": "Ostéopathe",
+      "name": "??",
+      "city": "Notre dame des landes",
+      "contact": "",
+      "doctolib": "",
+      "site": ""
+    }
+  ],
+  "family": [
+    {
+      "name": "Jeanne ROBE",
+      "detail": "Cancer du sein x2"
+    },
+    {
+      "name": "Claudie",
+      "detail": "Crise cardiaque"
+    },
+    {
+      "name": "Claude",
+      "detail": "Glocaume"
+    },
+    {
+      "name": "Jean claude ROBE",
+      "detail": "Prostate"
+    },
+    {
+      "name": "jeanne ROBE",
+      "detail": "Circulation du sang"
+    }
+  ],
+  "notes": [
+    {
+      "person": "Katell",
+      "name": "Groupe sanguin",
+      "detail": "A+"
+    },
+    {
+      "person": "Katell",
+      "name": "Infection urinaire à répétition",
+      "detail": ""
+    },
+    {
+      "person": "Liam",
+      "name": "Groupe sanguin",
+      "detail": "A+"
+    },
+    {
+      "person": "Liam",
+      "name": "Dossier MDPH 1339995 // 04/10/2024 jusqu'au 31/08/2027",
+      "detail": ""
+    }
+  ],
+  "other": []
+}
