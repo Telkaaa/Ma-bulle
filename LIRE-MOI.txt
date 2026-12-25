@@ -1,0 +1,39 @@
+MA BULLE — V6.6 · Connexion et mobile
+
+Ce paquet contient deux fichiers de code : index.html et sw.js.
+Il ne contient aucun fichier d'import JSON ni aucune sauvegarde.
+La version part de la V6.5 remise le 23 décembre.
+
+Nouveautés :
+- Page de connexion obligatoire avant l'accès à l'application.
+- Connexion automatique si une session valide est mémorisée.
+- Bouton « Mon compte » : compte actuel, sauvegardes et déconnexion.
+- Grandes icônes et tuiles mobiles, deux colonnes.
+- Le service worker demande la version en ligne sans cache HTTP lors de la navigation.
+- Aucune migration SQL. Clés de stockage local conservées.
+
+Avant une remise en ligne :
+1. Exporte une sauvegarde locale depuis ton appareil habituel, sans la publier.
+2. Sécurise le dépôt Ma-bulle et vérifie que les anciens imports privés
+   ne restent pas consultables, y compris dans l'historique public.
+   Cette interface de connexion ne protège pas les fichiers d'un dépôt public.
+3. Seulement sur un hébergement propre et vérifié, remplace index.html et sw.js.
+   Conserve le manifest et les icônes existants. Ne téléverse pas le fichier
+   LIRE-MOI ni tes données. Ne supprime pas les données du navigateur.
+4. Ferme entièrement l'application, puis rouvre-la avec une connexion Internet.
+   La version indiquée doit être V6.6. Si l'ancienne page persiste,
+   actualise depuis le navigateur sans effacer le stockage.
+
+Essai après sécurisation :
+- Romain utilise son propre compte sur son téléphone.
+- Sur le compte de Katell et celui de Romain, vérifie le prénom affiché.
+- Vérifie l'écran de connexion déconnecté (aucun menu accessible).
+- Essaye une course fictive : vérifier le partage, puis la retirer.
+- Vérifie aussi qu'un compte non administrateur ne voit pas les rubriques
+  réservées, et qu'un visiteur sans compte ne peut pas lire les données.
+- Ne pas tester avec des documents, données de santé ou données financières réels.
+
+Validation effectuée : syntaxe JavaScript des blocs et du service worker,
+scénarios d'authentification et menus avec comptes et réponses fictifs.
+Non vérifié : affichage sur les vrais téléphones, connexions Supabase ou
+politiques d'accès réelles. La nouvelle version n'a pas été déployée.
