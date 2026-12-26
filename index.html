@@ -200,7 +200,114 @@ function stockPage(p){
 function stockPoultry(p){let c=stockRefs().find(x=>stockNorm(x.name)===stockNorm('Œufs')&&x.unit==='unité'&&x.place==='Poulailler')||{name:'Œufs',unit:'unité',place:'Poulailler',min:0};el('h3','🐔 Mon poulailler',p);el('p',stockTotals(c).usable+' œuf(s) disponibles',p);if(stockCanWrite()){for(let n of [1,2])btn(p,'+'+n+' œuf(s)',()=>stockPersist(()=>{let ref=stockEnsure(c);ref.personal=true;ref.status='mesuré';ref.lastQ=n;meal.stock.push({id:uid(),catalogId:ref.id,name:ref.name,unit:ref.unit,place:ref.place,q:n,harvest:day()});stockRecord(ref,n,'Récolte')}));btn(p,'Utiliser des œufs',()=>stockUse(c));}for(let t of stockLots(c).filter(x=>+x.q>0))el('article',t.q+' œuf(s) · Récolte '+(t.harvest||'non renseignée'),p);}
 
 function stockEdit(s){modal('Stock alimentaire',[['name','Produit','text',s?.name||''],['q','Quantité','number',s?.q||1],['unit','Unité','text',s?.unit||'g']],v=>{if(s)Object.assign(s,v);else meal.stock.push({...v,id:uid()})})}
-function menuVotePanel(p){let a=el('article',null,p);el('h3','🤝 Menus participatifs',a);let box=el('div',null,a);let busy=false;const c=window.maBulleAgendaCloud;const base='/rest/v1/ma_bulle_menus_validations',vb='/rest/v1/ma_bulle_menus_votes';const enc=encodeURIComponent;async function run(fn){if(busy)return;busy=true;try{await fn();}catch(e){alert(e.message||String(e))}finally{busy=false}}async function draw(){box.replaceChildren();if(!c?.user()){el('small','Connecte-toi pour voter.',box);return}let u=c.user(),fs=await c.call('/rest/v1/ma_bulle_foyers?select=id,proprietaire');if(fs.length!==1)throw Error('Foyer unique requis.');let f=fs[0],owner=f.proprietaire===u;let members=await c.call('/rest/v1/ma_bulle_membres?select=user_id,prenom,actif,date_fin&foyer_id=eq.'+f.id);let names=Object.fromEntries(members.map(m=>[m.user_id,m.prenom]));names[f.proprietaire]='Katell';let rows=await c.call(base+'?foyer_id=eq.'+f.id+'&order=created_at.desc&limit=12');if(c.user()!==u)return;let active=rows.find(x=>x.statut==='en_attente');if(owner&&!active){let d=el('input',null,box);d.type='datetime-local';let tomorrow=new Date(Date.now()+86400000);tomorrow.setHours(20,0,0,0);d.value=day(tomorrow)+'T20:00';btn(box,'📨 Soumettre les menus du '+mealPeriodLabel(),()=>run(async()=>{if(mealSync.user!==u||mealSync.foyer!==f.id||mealSync.version===null||houseCanonical(meal)!==mealSync.base)throw Error('Charge et synchronise les repas communs avant de soumettre.');let menus=[];for(let i=0;i<mealDays();i++)for(let slot of ['Midi','Soir']){let key=mealDate(i)+slot,m=meal.plan[key],r=meal.recipes.find(x=>x.id===m?.id);if(r)menus.push({key,name:r.name,id:r.id,n:m.n,cook:m.cook||''})}if(!menus.length)throw Error('Aucun repas planifié.');let deadline=new Date(d.value);if(!Number.isFinite(+deadline)||deadline<=new Date())throw Error('Choisis une échéance future.');await c.call(base,'POST',{foyer_id:f.id,semaine:mealDate(0),menus,date_limite:deadline.toISOString()});await draw()}),'primary')}if(!rows.length)el('small','Aucun menu soumis.',box);for(let v of rows){let card=el('article',null,box);el('strong','Menus du '+fmt(v.semaine)+' au '+fmt((v.menus||[]).map(m=>m.key.slice(0,10)).sort().at(-1)||v.semaine)+' · '+v.statut+(v.statut!=='en_attente'?' (historique)':''),card);el('small','Échéance : '+new Date(v.date_limite).toLocaleString('fr-FR'),card);let votes=await c.call(vb+'?validation_id=eq.'+v.id);let open=v.statut==='en_attente'&&new Date(v.date_limite)>new Date();async function vote(m,choice,proposal){let old=votes.find(x=>x.user_id===u&&x.repas_id===m.key);let data={vote:choice,proposition:proposal||null,updated_at:new Date().toISOString()};if(old)await c.call(vb+'?id=eq.'+old.id,'PATCH',data);else await c.call(vb,'POST',{...data,validation_id:v.id,repas_id:m.key})}if(open)btn(card,'✓ Tout me plaît',()=>run(async()=>{for(let m of v.menus)await vote(m,'aime');await draw()}));for(let m of v.menus){let r=el('div',null,card);foodVisual(r,m.name);el('strong',m.key+' — '+m.name+' ('+m.n+')',r);let vv=votes.filter(x=>x.repas_id===m.key);el('small',vv.map(x=>(names[x.user_id]||'Membre')+' : '+({aime:'🟢',alternative:'🟠',refus:'🔴'}[x.vote])+(x.proposition?.name?' '+x.proposition.name:'')).join(' · ')||'En attente de votes',r);let pending=members.filter(z=>z.actif&&(!z.date_fin||new Date(z.date_fin)>new Date())&&['romain','rudy'].includes((z.prenom||'').toLowerCase())&&!vv.some(x=>x.user_id===z.user_id));if(pending.length)el('small','⏳ En attente : '+pending.map(z=>z.prenom).join(', '),r);if(open){btn(r,'🟢 Ça me plaît',()=>run(async()=>{await vote(m,'aime');await draw()}));btn(r,'🔴 Je ne serai pas présent / non merci',()=>run(async()=>{await vote(m,'refus');await draw()}));let s=el('select',null,r);for(let rec of meal.recipes){let o=el('option',rec.name,s);o.value=rec.id}btn(r,'🟠 Proposer',()=>run(async()=>{let rec=meal.recipes.find(x=>x.id===s.value);if(!rec)throw Error('Charge les recettes communes.');await vote(m,'alternative',{id:rec.id,name:rec.name});await draw()}))}if(owner&&v.statut==='en_attente')for(let x of vv.filter(x=>x.vote==='alternative'))btn(r,'Retenir '+(x.proposition?.name||'alternative'),()=>run(async()=>{if(mealSync.user!==u||mealSync.foyer!==f.id||mealSync.version===null||houseCanonical(meal)!==mealSync.base)throw Error('Synchronise les repas communs avant de modifier.');let rec=meal.recipes.find(z=>z.id===x.proposition?.id),cur=meal.plan[m.key];if(!rec||!cur||cur.id!==m.id)throw Error('Recette ou repas modifié depuis la soumission.');if(!confirm('Annuler ce vote collectif et remplacer le plat ? Tu pourras soumettre la semaine corrigée.'))return;await c.call(base+'?id=eq.'+v.id,'PATCH',{statut:'annule',updated_at:new Date().toISOString()});mealBackup();cur.id=rec.id;save();await mealTransfer('push');alert('Vérifie la synchronisation, puis soumets la semaine corrigée et régénère les courses.')}))}if(owner&&v.statut==='en_attente'){for(let [status,label] of [['valide','Clôturer et valider'],['annule','Annuler la consultation']])btn(card,label,()=>run(async()=>{if(!confirm(label+' ? Les votes seront fermés.'))return;await c.call(base+'?id=eq.'+v.id,'PATCH',{statut:status,updated_at:new Date().toISOString()});await draw()}))}}}btn(a,'🔄 Actualiser les votes',()=>run(draw),'primary');el('small','Les réponses sont partagées. Les rappels apparaissent dans la cloche de Ma Bulle. Les envois Push en arrière-plan nécessitent une configuration serveur.',a);run(draw)}
+function menuVotePanel(p){
+ const panel=el('section',null,p,'mb-votes72');
+ const heading=el('div',null,panel,'mb-votes-title');
+ el('h3','🤝 Menus participatifs',heading);
+ const status=el('p','Chargement…',panel,'mb-votes-status');status.setAttribute('role','status');
+ const box=el('div',null,panel);const c=window.maBulleAgendaCloud;
+ const base='/rest/v1/ma_bulle_menus_validations',vb='/rest/v1/ma_bulle_menus_votes',enc=encodeURIComponent;
+ let busy=false;
+ const refresh=btn(heading,'↻',()=>run(draw),'mb-votes-refresh');refresh.title='Actualiser les votes';refresh.setAttribute('aria-label','Actualiser les votes');
+ const labels={aime:'Validé',alternative:'Autre plat',refus:'Absent / refus',en_attente:'En attente',valide:'Validé',annule:'Annulé'};
+ const icons={aime:'✓',alternative:'↔',refus:'×'};
+ function assertUser(u){if(c?.user()!==u)throw Error('Compte modifié. Reconnecte-toi.')}
+ function mark(t,isError=false){status.textContent=t;status.dataset.error=isError?'1':'0'}
+ async function run(fn){if(busy)return;busy=true;panel.setAttribute('aria-busy','true');mark('Vérification en cours…');const controls=[...panel.querySelectorAll('button,input,select')];const old=controls.map(x=>x.disabled);controls.forEach(x=>x.disabled=true);
+ try{await fn();if(status.textContent==='Vérification en cours…')mark('À jour.')}catch(e){mark(e.message||String(e),true)}finally{busy=false;panel.removeAttribute('aria-busy');controls.forEach((x,i)=>x.disabled=old[i]);}}
+ const mealLabel=m=>{let ds=m.key.slice(0,10),dow=['Dim.','Lun.','Mar.','Mer.','Jeu.','Ven.','Sam.'][new Date(ds+'T12:00:00').getDay()]||'';return dow+' '+fmt(ds).slice(0,5)+' '+m.key.slice(10)};
+ function openProposal(m,existing,submit){
+  if(!meal.recipes.length){mark('Charge les recettes communes avant de proposer un plat.',true);return}
+  let dialog=el('dialog',null,document.body,'mb-votes-dialog');el('h3','Proposer un autre plat',dialog);el('p',mealLabel(m)+' · '+m.name,dialog);
+  const search=el('input',null,dialog);search.type='search';search.placeholder='Rechercher une recette…';search.setAttribute('aria-label','Rechercher une recette');
+  const select=el('select',null,dialog);select.setAttribute('aria-label','Choisir un nouveau plat');
+  let chosen=existing?.proposition?.id||'';
+  function fill(){select.replaceChildren();let ph=el('option','Choisir un plat',select);ph.value='';for(let rec of meal.recipes.filter(r=>r.id!==m.id&&r.name.toLowerCase().includes(search.value.trim().toLowerCase())).sort((a,b)=>a.name.localeCompare(b.name,'fr'))){let o=el('option',rec.name,select);o.value=rec.id}select.value=chosen; if(!select.value)select.value='';}
+  select.onchange=()=>{chosen=select.value};search.oninput=fill;fill();
+  const bar=el('div',null,dialog,'actions');btn(bar,'Annuler',()=>dialog.close());btn(bar,'Envoyer',()=>{let rec=meal.recipes.find(x=>x.id===select.value&&x.id!==m.id);if(!rec){search.focus();return}dialog.close();submit({id:rec.id,name:rec.name})},'primary');
+  dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.showModal();
+ }
+ async function draw(){
+  if(!c?.user()){box.replaceChildren();mark('Connecte-toi pour voter.');return}
+  let u=c.user(),fs=await c.call('/rest/v1/ma_bulle_foyers?select=id,proprietaire');assertUser(u);if(fs.length!==1)throw Error('Foyer unique requis.');
+  let f=fs[0],owner=f.proprietaire===u;
+  let members=await c.call('/rest/v1/ma_bulle_membres?select=user_id,prenom,actif,date_fin&foyer_id=eq.'+enc(f.id));
+  let rows=await c.call(base+'?foyer_id=eq.'+enc(f.id)+'&order=created_at.desc&limit=12');assertUser(u);
+  if(!panel.isConnected)return;
+  box.replaceChildren();
+  let active=rows.filter(v=>v.statut==='en_attente');
+  if(owner&&!active.length){
+   let tools=el('div',null,box,'mb-votes-submit');let d=el('input',null,el('label','Réponses avant',tools));d.type='datetime-local';let tomorrow=new Date();tomorrow.setDate(tomorrow.getDate()+1);d.value=day(tomorrow)+'T20:00';
+   btn(tools,'📨 Soumettre · '+mealPeriodLabel(),()=>run(async()=>{
+    assertUser(u);if(mealSync.user!==u||mealSync.foyer!==f.id||mealSync.version===null||houseCanonical(meal)!==mealSync.base)throw Error('Charge et synchronise les repas communs avant de soumettre.');
+    let menus=[];for(let i=0;i<mealDays();i++)for(let slot of ['Midi','Soir']){let key=mealDate(i)+slot,m=meal.plan[key],r=meal.recipes.find(x=>x.id===m?.id);if(r)menus.push({key,name:r.name,id:r.id,n:m.n,cook:m.cook||''})}
+    if(!menus.length)throw Error('Aucun repas planifié.');let deadline=new Date(d.value);if(!Number.isFinite(+deadline)||deadline<=new Date())throw Error('Choisis une échéance future.');
+    await c.call(base,'POST',{foyer_id:f.id,semaine:mealDate(0),menus,date_limite:deadline.toISOString()});await draw();
+   }),'primary');
+  }
+  if(!rows.length){el('p','Aucun menu soumis.',box);mark('À jour.');return}
+  async function renderConsultation(v,host){
+   if(!Array.isArray(v.menus))throw Error('Consultation illisible.');
+   let meals=[...v.menus].sort((a,b)=>a.key.localeCompare(b.key)),last=meals.at(-1)?.key.slice(0,10)||v.semaine;
+   const card=el('div',null,host,'mb-votes-consultation');
+   const title=el('div',null,card,'mb-votes-period');el('strong',fmt(v.semaine)+' – '+fmt(last),title);
+   let closed=v.statut==='en_attente'&&new Date(v.date_limite)<=new Date();
+   el('span',closed?'Échéance passée':labels[v.statut]||v.statut,title,'mb-votes-badge');
+   el('small','Réponses avant le '+new Date(v.date_limite).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'}),card);
+   let votes=await c.call(vb+'?validation_id=eq.'+enc(v.id));assertUser(u);if(!card.isConnected)return;
+   let open=v.statut==='en_attente'&&!closed;
+   let recipients=members.filter(z=>z.actif&&(!z.date_fin||new Date(z.date_fin)>new Date())&&['romain','rudy'].includes((z.prenom||'').trim().toLowerCase()));
+   let self=()=>votes.filter(x=>x.user_id===u);
+   const actions=el('div',null,card,'mb-votes-toolbar');const summary=el('small','',card,'mb-votes-summary');
+   const wrap=el('div',null,card,'mb-votes-table-wrap');const table=el('table',null,wrap,'mb-votes-table');table.dataset.compact='1';
+   table.setAttribute('aria-label',owner?'Réponses aux menus':'Mes avis sur les menus');let head=el('thead',null,table),hr=el('tr',null,head);
+   for(let label of ['Jour','Plat',owner?'Réponses':'Mon avis']){let th=el('th',label,hr);th.scope='col'}
+   const tbody=el('tbody',null,table);
+   async function ensureOpen(){assertUser(u);let check=(await c.call(base+'?id=eq.'+enc(v.id)+'&foyer_id=eq.'+enc(f.id)+'&select=statut,date_limite'))[0];assertUser(u);if(!check||check.statut!=='en_attente'||new Date(check.date_limite)<=new Date())throw Error('Cette consultation est fermée. Actualise les menus.');}
+   async function writeVote(m,choice,proposal){assertUser(u);let previous=votes.find(x=>x.user_id===u&&x.repas_id===m.key);let data={vote:choice,proposition:proposal||null,updated_at:new Date().toISOString()};
+    if(previous)await c.call(vb+'?id=eq.'+enc(previous.id),'PATCH',data);else await c.call(vb,'POST',{...data,validation_id:v.id,repas_id:m.key});assertUser(u);
+   }
+   async function readVotes(){let fresh=await c.call(vb+'?validation_id=eq.'+enc(v.id));assertUser(u);votes=fresh;paint()}
+   async function changeVote(m,choice,proposal){await ensureOpen();await writeVote(m,choice,proposal);await readVotes();let actual=self().find(x=>x.repas_id===m.key);if(!actual||actual.vote!==choice||(choice==='alternative'&&actual.proposition?.id!==proposal?.id))throw Error('Vote non confirmé. Actualise pour vérifier.');mark('✓ Avis enregistré.')}
+   async function keepProposal(m,x){assertUser(u);if(mealSync.user!==u||mealSync.foyer!==f.id||mealSync.version===null||houseCanonical(meal)!==mealSync.base)throw Error('Synchronise les repas communs avant de modifier.');let rec=meal.recipes.find(z=>z.id===x.proposition?.id),cur=meal.plan[m.key];if(!rec||!cur||cur.id!==m.id)throw Error('Recette ou repas modifié depuis la soumission.');if(!confirm('Retenir '+rec.name+' ? La consultation sera annulée afin de soumettre les menus corrigés.')){mark('Modification annulée.');return}mealBackup();await c.call(base+'?id=eq.'+enc(v.id)+'&statut=eq.en_attente','PATCH',{statut:'annule',updated_at:new Date().toISOString()});assertUser(u);let check=(await c.call(base+'?id=eq.'+enc(v.id)+'&select=statut'))[0];if(check?.statut!=='annule')throw Error('Annulation non confirmée. Aucun plat modifié.');assertUser(u);cur.id=rec.id;save();await mealTransfer('push');if(houseCanonical(meal)!==mealSync.base)throw Error('Plat modifié localement, synchronisation à vérifier.');if(panel.isConnected)await draw();}
+   function paint(){
+    if(!card.isConnected)return;tbody.replaceChildren();
+    let answered=meals.filter(m=>self().some(x=>x.repas_id===m.key)).length;
+    summary.textContent=owner?(recipients.length?recipients.map(z=>{let n=meals.filter(m=>votes.some(x=>x.user_id===z.user_id&&x.repas_id===m.key)).length;return z.prenom+' : '+n+'/'+meals.length}).join(' · '):'Aucun participant actif trouvé.') : answered+'/'+meals.length+' repas renseignés';
+    for(let m of meals){let row=el('tr',null,tbody),date=el('th',null,row);date.scope='row';el('span',mealLabel(m).split(' ').slice(0,2).join(' '),date);el('small',m.key.slice(10),date);
+     let dish=el('td',null,row);el('strong',m.name,dish);if(m.n)el('small',m.n+' pers.',dish);
+     const cell=el('td',null,row,'mb-votes-response');
+     if(owner){
+      let participants=[...recipients];for(let x of votes.filter(x=>x.repas_id===m.key))if(x.user_id!==u&&!participants.some(z=>z.user_id===x.user_id)){let member=members.find(z=>z.user_id===x.user_id);participants.push({user_id:x.user_id,prenom:member?.prenom||'Membre'})}
+      for(let z of participants){let x=votes.find(x=>x.user_id===z.user_id&&x.repas_id===m.key);let line=el('div',null,cell,'mb-votes-person');el('span',z.prenom,line);let badge=el('span',x?(icons[x.vote]||'—'):'…',line,'mb-vote-indicator');badge.dataset.vote=x?.vote||'pending';badge.title=x?labels[x.vote]:'En attente';badge.setAttribute('aria-label',badge.title);
+       if(x?.proposition?.name&&x.vote==='alternative'){let prop=el('small',x.proposition.name,cell,'mb-vote-proposal');if(v.statut==='en_attente')btn(prop,'Retenir',()=>run(()=>keepProposal(m,x)),'mb-votes-keep');}
+      }
+      if(!participants.length)el('small','En attente',cell);
+     }else{
+      let current=self().find(x=>x.repas_id===m.key);
+      if(open){let choices=el('div',null,cell,'mb-vote-choices');
+       for(let choice of ['aime','alternative','refus']){let label=labels[choice],b=btn(choices,icons[choice],()=>{if(choice==='alternative')openProposal(m,current,prop=>run(()=>changeVote(m,choice,prop)));else run(()=>changeVote(m,choice,null))},'mb-vote-option');b.dataset.vote=choice;b.setAttribute('aria-pressed',String(current?.vote===choice));b.title=label;b.setAttribute('aria-label',mealLabel(m)+' : '+label);}
+      }
+      let caption=el('small',current?(labels[current.vote]||current.vote):'Sans réponse',cell,'mb-vote-result');caption.dataset.vote=current?.vote||'pending';
+      if(current?.vote==='alternative'&&current.proposition?.name)el('small',current.proposition.name,cell,'mb-vote-proposal');
+     }
+    }
+   }
+   if(open&&!owner){btn(actions,'✓ Tout valider',()=>run(async()=>{if(self().some(x=>x.vote!=='aime')&&!confirm('Remplacer tes autres réponses par « Validé » ?')){mark('Validation annulée.');return}await ensureOpen();let error=null;try{for(let m of meals)if(!self().some(x=>x.repas_id===m.key&&x.vote==='aime'))await writeVote(m,'aime',null)}catch(e){error=e}await readVotes();let n=meals.filter(m=>self().some(x=>x.repas_id===m.key&&x.vote==='aime')).length;if(error||n!==meals.length)throw Error(n+'/'+meals.length+' repas validés. '+(error?.message||'Réessaie pour les autres.'));mark('✓ Tous les repas sont validés.')}),'primary');
+    el('small','✓ Valider · ↔ Proposer · × Absent / refus',actions,'mb-votes-legend');
+   }
+   if(owner&&v.statut==='en_attente'){for(let [s,label] of [['valide','Clôturer et valider'],['annule','Annuler']])btn(actions,label,()=>run(async()=>{if(!confirm(label+' ? Les votes seront fermés.')){mark('Action annulée.');return}assertUser(u);await c.call(base+'?id=eq.'+enc(v.id)+'&statut=eq.en_attente','PATCH',{statut:s,updated_at:new Date().toISOString()});let check=(await c.call(base+'?id=eq.'+enc(v.id)+'&select=statut'))[0];if(check?.statut!==s)throw Error('Modification non confirmée. Actualise.');await draw()}),s==='valide'?'primary':'mb-votes-secondary');}
+   if(owner)el('small','✓ Validé · ↔ Proposition · × Absent / refus · … En attente',actions,'mb-votes-legend');
+   paint();
+  }
+  for(let v of active)await renderConsultation(v,box);
+  const history=rows.filter(v=>v.statut!=='en_attente');
+  if(history.length){let d=el('details',null,box,'mb-votes-history');el('summary','Historique ('+history.length+')',d);let host=el('div',null,d);let loaded=false;d.addEventListener('toggle',()=>{if(d.open&&!loaded){loaded=true;run(async()=>{for(let v of history)await renderConsultation(v,host)})}});}
+  mark('À jour.');
+ }
+ run(draw);
+}
+
 
 let menuResetBusy=false;
 async function resetWeekMenus(keys, regenerate=false){
@@ -932,7 +1039,7 @@ const links=[['🏠','Accueil','Accueil'],['📅','Agenda','Notre agenda'],['+',
 @media (max-width:760px), (pointer:coarse) and (max-device-width:900px){
 html,body{width:100%;max-width:100%;overflow-x:clip}main{max-width:100%!important;width:100%!important} .landing #nav{grid-template-columns:repeat(2,minmax(0,1fr))!important}.landing #nav .sign{font-size:15px!important;min-height:84px!important;margin:0!important}.landing #summary{display:none!important}.ritual-grid{grid-template-columns:1fr!important}.ritual-grid article{min-height:0!important}.mb-cloud-panel{margin:8px 12px!important;padding:8px 12px!important}.mb-cloud-panel summary{font-size:13px}.mb-cloud-panel details:not([open])>*:not(summary){display:none}.mb-cloud-panel button{font-size:13px}.landing #navigation{padding:10px!important}#mb-mobile-bar{display:grid!important}#mb-mobile-version{font-size:11px;color:#986779;margin:4px 0}main>section:has(#export){display:none}#mb-mobile-sheet button{font-size:15px} }
 </style><script>
-(()=>{const q=matchMedia('(max-width:760px), (pointer:coarse) and (max-device-width:900px)');const panel=document.querySelector('.mb-cloud-panel');const details=panel?.querySelector('details');const version=document.createElement('div');version.id='mb-mobile-version';version.textContent='Ma Bulle · V7.1';document.querySelector('main>h1').after(version);function adapt(){version.textContent=q.matches?'Mobile V7.1':'Ma Bulle · V7.1';if(details&&!document.body.classList.contains('mb-authenticated'))details.open=true;}adapt();q.addEventListener('change',adapt);const settings=document.getElementById('settings');settings.addEventListener('click',()=>{if(!q.matches)return;setTimeout(()=>{const content=document.getElementById('content');if(!content||document.getElementById('mb-cloud-shortcut'))return;const b=document.createElement('button');b.id='mb-cloud-shortcut';b.textContent='☁ Sauvegarde et connexion';b.onclick=()=>{if(details)details.open=true;panel?.classList.add('mb-account-open');panel?.scrollIntoView({block:'start',behavior:'smooth'})};content.prepend(b);const e=document.createElement('button');e.textContent='Exporter une sauvegarde';e.onclick=()=>document.getElementById('export').click();content.prepend(e)},0)});})();
+(()=>{const q=matchMedia('(max-width:760px), (pointer:coarse) and (max-device-width:900px)');const panel=document.querySelector('.mb-cloud-panel');const details=panel?.querySelector('details');const version=document.createElement('div');version.id='mb-mobile-version';version.textContent='Ma Bulle · V7.2';document.querySelector('main>h1').after(version);function adapt(){version.textContent=q.matches?'Mobile V7.2':'Ma Bulle · V7.2';if(details&&!document.body.classList.contains('mb-authenticated'))details.open=true;}adapt();q.addEventListener('change',adapt);const settings=document.getElementById('settings');settings.addEventListener('click',()=>{if(!q.matches)return;setTimeout(()=>{const content=document.getElementById('content');if(!content||document.getElementById('mb-cloud-shortcut'))return;const b=document.createElement('button');b.id='mb-cloud-shortcut';b.textContent='☁ Sauvegarde et connexion';b.onclick=()=>{if(details)details.open=true;panel?.classList.add('mb-account-open');panel?.scrollIntoView({block:'start',behavior:'smooth'})};content.prepend(b);const e=document.createElement('button');e.textContent='Exporter une sauvegarde';e.onclick=()=>document.getElementById('export').click();content.prepend(e)},0)});})();
 </script><style>
 @media (max-width:760px), (pointer:coarse) and (max-device-width:900px){
 html{font-size:18px!important;-webkit-text-size-adjust:100%;text-size-adjust:100%}body{font-size:18px!important;line-height:1.45;background:#faf5f7}main{padding:14px 14px calc(110px + env(safe-area-inset-bottom))!important;display:flex;flex-direction:column;gap:8px}main>h1{font-size:32px!important;line-height:1.1;padding:8px 0!important;order:-10}main>h1 img{width:54px!important;margin-right:8px}main>p{font-size:14px!important;order:-8}#mb-mobile-version{font-size:12px!important;order:-9}main>.toolbar{order:-7;margin:0!important;gap:8px}main>.toolbar button{font-size:15px!important;min-height:44px!important}main.landing #mb-ritual{order:-5;margin:0!important;padding:14px!important;border-radius:22px}main.landing #layout{order:-4}main.landing #agenda-home{order:-3}#mb-ritual h2{font-size:22px!important}#mb-ritual h3{font-size:18px!important}#mb-ritual .ritual-grid{gap:8px}#mb-ritual .ritual-grid article{padding:12px!important;font-size:16px!important}#mb-ritual .actions button{font-size:13px!important;min-height:40px!important}#mb-ritual small,#mb-ritual .muted{font-size:13px!important}#mb-ritual .ritual-quote{font-size:14px!important;padding:8px}#navigation{background:transparent!important;box-shadow:none!important;border:0!important;padding:0!important}#account-greeting{font-size:19px!important;margin:10px 0!important} .landing #nav{gap:10px!important}.landing #nav .sign{min-height:105px!important;border-radius:20px!important;font-size:17px!important;font-family:system-ui!important;font-weight:650;box-shadow:0 3px 12px #925b7010!important;border:1px solid #e8d8e1!important;padding:12px 5px!important}.landing #nav .sign span{font-size:32px!important;line-height:1.2}.landing #nav .sign:before{display:none}.landing #nav .sign[data-tone="0"]{background:#f9e2eb!important}.landing #nav .sign[data-tone="1"]{background:#eee5fa!important}.landing #nav .sign[data-tone="2"]{background:#e5f1e7!important}.landing #nav .sign[data-tone="3"]{background:#fff0df!important}.landing #nav .sign[data-tone="4"]{background:#e4edf8!important}.landing #nav .sign[data-tone="5"]{background:#f7e6df!important}.landing #nav .mb-redundant{display:none!important}#mb-mobile-bar{padding:8px 5px calc(8px + env(safe-area-inset-bottom))!important}#mb-mobile-bar button{min-height:60px!important;font-size:13px!important}#mb-mobile-bar button span{font-size:25px!important}#mb-mobile-bar button[data-add] span{width:42px;height:42px;font-size:30px!important}#content{font-size:17px!important}#content button{font-size:16px!important;min-height:44px!important}#content small,#content .muted{font-size:14px!important}#content h2{font-size:24px!important}#content h3{font-size:20px!important}#content input,#content select,#content textarea{font-size:17px!important}#mb-mobile-sheet button{font-size:16px!important}.mb-cloud-panel{display:none!important}body:has(main.inside #mb-cloud-shortcut) .mb-cloud-panel{display:block!important}#mb-mobile-title{font-size:16px!important}#mb-ritual[hidden],#agenda-home[hidden]{display:none!important}
@@ -1095,7 +1202,7 @@ body.mb-authenticated main.landing #nav {display:grid!important;grid-template-co
 body.mb-authenticated main.landing #nav .sign {min-height:120px!important;font-size:17px!important;padding:14px 6px!important;}
 body.mb-authenticated main.landing #nav .sign span {font-size:44px!important;line-height:1.15!important;}
 }
-</style><style id="mb-v69">body:not(.mb-authenticated)>#mb-mobile-bar,body:not(.mb-authenticated)>#mb-mobile-sheet,body:not(.mb-authenticated)>main{display:none!important}body:not(.mb-authenticated)>.mb-cloud-panel{display:block!important}.mb-auth-welcome small::after{content:" · V71"}</style><style id="mb-week-v70">
+</style><style id="mb-v69">body:not(.mb-authenticated)>#mb-mobile-bar,body:not(.mb-authenticated)>#mb-mobile-sheet,body:not(.mb-authenticated)>main{display:none!important}body:not(.mb-authenticated)>.mb-cloud-panel{display:block!important}.mb-auth-welcome small::after{content:" · V72"}</style><style id="mb-week-v70">
 .mb-week-page{max-width:920px;margin:auto}
 .mb-week-heading,.mb-week-nav{display:flex;align-items:center;gap:10px}
 .mb-week-heading h3{margin:0;font-size:19px;color:#925b70}
@@ -1130,4 +1237,39 @@ body.mb-authenticated main.landing #nav .sign span {font-size:44px!important;lin
 .mb-week-table button.mb-week-replace{padding:4px 6px!important}
 .mb-week-heading h3{font-size:17px}
 }
-</style><style id="mb-period-v71">.mb-meal-presets{display:flex;flex-wrap:wrap;gap:6px;margin:9px 0}.mb-meal-presets button{font-size:12px!important;padding:5px 8px!important;flex:1 1 43%;min-height:36px!important}.mb-week-nav strong{font-size:13px!important}.mb-week-table tbody th{white-space:normal!important}</style></body></html>
+</style><style id="mb-period-v71">.mb-meal-presets{display:flex;flex-wrap:wrap;gap:6px;margin:9px 0}.mb-meal-presets button{font-size:12px!important;padding:5px 8px!important;flex:1 1 43%;min-height:36px!important}.mb-week-nav strong{font-size:13px!important}.mb-week-table tbody th{white-space:normal!important}</style><style id="mb-votes-v72">
+.mb-votes72{padding:10px!important;margin:10px 0!important;min-width:0!important;max-width:100%;border:1px solid #e8d9e1!important;border-radius:14px!important;background:#fff!important}
+.mb-votes-title,.mb-votes-period{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.mb-votes-title h3{margin:0!important;color:#925b70;font-size:17px}
+.mb-votes72 button.mb-votes-refresh{padding:4px 10px!important;min-height:34px!important;font-size:19px!important;line-height:1!important}
+.mb-votes-status{font-size:11px;margin:4px 0!important;color:#567963}.mb-votes-status[data-error="1"]{color:#ac304d;font-size:13px;font-weight:600}
+.mb-votes-consultation{margin:9px 0;border-top:1px solid #efe1e7;padding-top:8px;min-width:0}
+.mb-votes-period strong{font-size:13px}
+.mb-votes-badge{background:#f4e3ed;color:#85556e;border-radius:12px;padding:3px 7px;font-size:10px;font-weight:650}
+.mb-votes-toolbar{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin:8px 0}
+.mb-votes-toolbar button,.mb-votes-submit button{font-size:12px!important;padding:6px 9px!important;min-height:36px!important;border-radius:9px!important}
+.mb-votes-legend{flex-basis:100%;font-size:11px!important;color:#6b5962;margin:2px 0!important}
+.mb-votes-summary{font-size:12px!important;font-weight:650;color:#925b70;margin:6px 0!important}
+.mb-votes-table-wrap{overflow:hidden;border:1px solid #e9d8df;border-radius:10px;margin:6px 0!important;max-width:100%}
+.mb-votes72 table.mb-votes-table{width:100%!important;table-layout:fixed;border-collapse:collapse;font-size:13px;margin:0!important}
+.mb-votes-table thead th{padding:7px 4px!important;background:#f2e3eb;color:#714d61;font-size:12px;text-align:left}
+.mb-votes-table thead th:first-child{width:20%}.mb-votes-table thead th:last-child{width:39%}
+.mb-votes-table tbody th,.mb-votes-table td{border-top:1px solid #eee1e7;border-right:1px solid #eee1e7;vertical-align:top;padding:7px 5px!important;text-align:left;overflow-wrap:anywhere;white-space:normal!important}
+.mb-votes-table tr:nth-child(even) td{background:#fcf8fa}.mb-votes-table tbody th{background:#fcf5f8;color:#82586b;font-size:12px;font-weight:620}.mb-votes-table td:last-child{border-right:none}
+.mb-votes-table strong{font-size:13px!important;font-weight:650;line-height:1.2;display:block}.mb-votes-table small{font-size:10px!important;line-height:1.2;margin:3px 0!important}
+.mb-vote-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px}
+.mb-votes72 button.mb-vote-option{padding:0!important;min-width:0!important;width:100%!important;min-height:36px!important;font-size:19px!important;font-weight:750!important;border-radius:8px!important;line-height:1!important}
+.mb-votes72 button.mb-vote-option[data-vote="aime"],.mb-vote-indicator[data-vote="aime"]{color:#287348!important;background:#e6f4ea!important;border-color:#cfe4d4!important}
+.mb-votes72 button.mb-vote-option[data-vote="alternative"],.mb-vote-indicator[data-vote="alternative"]{color:#9e601d!important;background:#fff0d9!important;border-color:#efd9b7!important}
+.mb-votes72 button.mb-vote-option[data-vote="refus"],.mb-vote-indicator[data-vote="refus"]{color:#b13e59!important;background:#fbe8ed!important;border-color:#f0cdd8!important}
+.mb-votes72 button.mb-vote-option[aria-pressed="true"]{outline:2px solid currentColor!important;outline-offset:-2px;box-shadow:inset 0 0 0 2px white!important}
+.mb-votes72 button.mb-vote-option[aria-pressed="false"]{opacity:.82}
+.mb-vote-result{font-weight:600;color:#76616d}.mb-vote-result[data-vote="aime"]{color:#287348}.mb-vote-result[data-vote="alternative"]{color:#9e601d}.mb-vote-result[data-vote="refus"]{color:#b13e59}
+.mb-votes-person{display:flex;align-items:center;justify-content:space-between;gap:3px;font-size:11px;line-height:1.2;margin:2px 0 4px}
+.mb-vote-indicator{display:inline-grid;place-items:center;min-width:23px;height:23px;border:1px solid #eadce4;background:#f7f0f3;color:#8e7c84;border-radius:6px;font-size:15px;font-weight:700;flex-shrink:0}
+.mb-vote-proposal{color:#9e601d!important;overflow-wrap:anywhere}
+.mb-votes72 button.mb-votes-keep{display:block;font-size:10px!important;min-height:28px!important;padding:2px 7px!important;margin-top:3px;color:#925b70!important;border-color:#e4cadd!important;background:#fff5fa!important}
+.mb-votes-history{margin-top:10px;border-top:1px solid #efe1e7;padding-top:8px}.mb-votes-history summary{color:#925b70;cursor:pointer;font-size:13px;font-weight:650}
+.mb-votes-submit{display:grid;gap:7px;margin:8px 0}.mb-votes-submit label{font-size:12px}.mb-votes-dialog{max-width:92vw}.mb-votes-dialog .actions{margin-top:12px}
+@media(max-width:420px){.mb-votes72{padding:7px!important}.mb-votes-table thead th:first-child{width:19%}.mb-votes-table thead th:last-child{width:40%}.mb-votes-table td,.mb-votes-table tbody th{padding:6px 4px!important}.mb-votes-table strong{font-size:12px!important}.mb-votes72 button.mb-vote-option{min-height:35px!important}}
+</style></body></html>
