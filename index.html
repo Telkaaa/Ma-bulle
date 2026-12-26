@@ -250,7 +250,10 @@ function menuVotePanel(p){
     assertUser(u);if(mealSync.user!==u||mealSync.foyer!==f.id||mealSync.version===null||houseCanonical(meal)!==mealSync.base)throw Error('Charge et synchronise les repas communs avant de soumettre.');
     let menus=[];for(let i=0;i<mealDays();i++)for(let slot of ['Midi','Soir']){let key=mealDate(i)+slot,m=meal.plan[key],r=plannedMealRecipe(m);if(r)menus.push({key,name:r.name,id:r.id,n:m.n,cook:m.cook||''})}
     if(!menus.length)throw Error('Aucun repas planifié.');let deadline=new Date(d.value);if(!Number.isFinite(+deadline)||deadline<=new Date())throw Error('Choisis une échéance future.');
-    await c.call(base,'POST',{foyer_id:f.id,semaine:mealDate(0),menus,date_limite:deadline.toISOString()});await draw();
+    let inserted=await c.call(base,'POST',{foyer_id:f.id,semaine:mealDate(0),menus,date_limite:deadline.toISOString()},'return=representation');assertUser(u);let published=Array.isArray(inserted)?inserted[0]:null;let pushMessage='Menus soumis.';let pushWarning=false;
+    try{if(!published?.id)throw Error('Identifiant de validation indisponible');let r=await c.call('/functions/v1/ma-bulle-menus-push','POST',{validation_id:String(published.id)});assertUser(u);if(!r?.success)throw Error('Envoi non confirmé');pushMessage='Menus soumis · '+r.envoyees+' appareil(s) accepté(s) par le service Push.';if(r.sans_abonnement?.length)pushMessage+=' Notifications à activer : '+r.sans_abonnement.join(', ')+'.';if(r.desactives?.length)pushMessage+=' Notifications désactivées : '+r.desactives.join(', ')+'.';if(r.echecs){pushWarning=true;pushMessage+=' '+r.echecs+' échec(s) d’envoi.';}if(!r.destinataires)pushMessage='Menus soumis · Aucun membre à solliciter.'}
+    catch(e){pushWarning=true;pushMessage='Menus soumis et disponibles dans Ma Bulle. Notifications Push non confirmées.';}
+    await draw();assertUser(u);mark(pushMessage,pushWarning);
    }),'primary');
   }
   if(!rows.length){el('p','Aucun menu soumis.',box);mark('À jour.');return}
@@ -887,7 +890,7 @@ const badge=document.createElement('div');badge.style.cssText='display:none';bad
 async function request(path,method='GET',body,extra={}){const r=await fetch(base+path,{method,headers:{apikey:api,'Content-Type':'application/json',...(session?{Authorization:'Bearer '+session.access_token}:{}),...extra},...(body===undefined?{}:{body:JSON.stringify(body)})});if(!r.ok)throw Error('Erreur '+r.status+' — '+(await r.text()).slice(0,160));const raw=await r.text();return raw?JSON.parse(raw):null;}
 async function refresh(){if(!session)return;if(Date.now()<=session.expires_at*1000-60000)return;if(!refreshJob){const old=session;refreshJob=(async()=>{const r=await request('/auth/v1/token?grant_type=refresh_token','POST',{refresh_token:old.refresh_token});if(session!==old)throw Error('Session changée');session=r;session.expires_at=Math.floor(Date.now()/1000)+r.expires_in;storeSession();})().finally(()=>refreshJob=null);}return refreshJob;}
 
-window.maBulleAgendaCloud={user:()=>ready?session?.user?.id||null:null,call:async(path,method='GET',body)=>{if(!session||!ready)throw Error('Connexion requise');await refresh();return request(path,method,body,{Prefer:'return=minimal'});}};
+window.maBulleAgendaCloud={user:()=>ready?session?.user?.id||null:null,call:async(path,method='GET',body,prefer='return=minimal')=>{if(!session||!ready)throw Error('Connexion requise');let u=session.user.id;await refresh();if(!ready||session?.user?.id!==u)throw Error('Compte changé');return request(path,method,body,{Prefer:prefer==='return=representation'?'return=representation':'return=minimal'});}};
 window.maBulleAgendaCloud.documentFile=async(d,method,file)=>{if(!session||!ready)throw Error('Connexion requise');let u=session.user.id;await refresh();if(session?.user?.id!==u)throw Error('Compte changé');let path=d.auteur+'/'+d.id;let url=base+'/storage/v1/object/'+(method==='GET'?'authenticated/':'')+'ma-bulle-documents/'+path;let r=await fetch(url,{method,headers:{apikey:api,Authorization:'Bearer '+session.access_token,...(file?{'Content-Type':d.mime,'x-upsert':'false'}:{})},...(file?{body:file}:{})});if(!r.ok)throw Error('Fichier : '+r.status);return method==='GET'?r.blob():null;};
 const bindingKey='mabulle-browser-account-v2';
 function browserBinding(){try{return JSON.parse(localStorage.getItem(bindingKey)||'null')}catch{return null}}
@@ -1213,7 +1216,7 @@ body.mb-authenticated main.landing #nav {display:grid!important;grid-template-co
 body.mb-authenticated main.landing #nav .sign {min-height:120px!important;font-size:17px!important;padding:14px 6px!important;}
 body.mb-authenticated main.landing #nav .sign span {font-size:44px!important;line-height:1.15!important;}
 }
-</style><style id="mb-v69">body:not(.mb-authenticated)>#mb-mobile-bar,body:not(.mb-authenticated)>#mb-mobile-sheet,body:not(.mb-authenticated)>main{display:none!important}body:not(.mb-authenticated)>.mb-cloud-panel{display:block!important}.mb-auth-welcome small::after{content:" · V74"}</style><style id="mb-week-v70">
+</style><style id="mb-v69">body:not(.mb-authenticated)>#mb-mobile-bar,body:not(.mb-authenticated)>#mb-mobile-sheet,body:not(.mb-authenticated)>main{display:none!important}body:not(.mb-authenticated)>.mb-cloud-panel{display:block!important}.mb-auth-welcome small::after{content:" · V75"}</style><style id="mb-week-v70">
 .mb-week-page{max-width:920px;margin:auto}
 .mb-week-heading,.mb-week-nav{display:flex;align-items:center;gap:10px}
 .mb-week-heading h3{margin:0;font-size:19px;color:#925b70}
