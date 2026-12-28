@@ -981,7 +981,20 @@ async function autoShared(force=false){
  if(local===houseCanonical(row.donnees)){st.version=row.version;st.base=local;st.last=new Date().toISOString();st.message='Synchronisé automatiquement';if(name==='maison')houseRemember();else await mealRemember();mb76SharedProbes.set(st,{u,foyer:st.foyer,version:st.version,base:st.base,full:Date.now()});continue;}
  if(dirty&&remote)throw Error('conflit : données locales conservées');
  if(dirty){if(name==='maison'&&localStorage.getItem('mabulle-maison-v2')!==JSON.stringify(get()))throw Error('Modifications non encore enregistrées sur cet appareil');if(!accountView.owner&&accountView.permissions[mod]!=='write')throw Error('lecture seule : modifications locales conservées');let snap=JSON.parse(JSON.stringify(get()));await c.call(path+'&version=eq.'+st.version,'PATCH',{donnees:snap,version:Number(st.version)+1,updated_at:new Date().toISOString()});let check=(await c.call(path+'&select=donnees,version'))[0];if(!same())return;if(!check||Number(check.version)!==Number(st.version)+1||houseCanonical(check.donnees)!==local)throw Error('conflit : données locales conservées');st.version=check.version;st.base=local;}
- else if(remote){if(houseCanonical(get())!==local||$('modal').open)continue;if(name==='maison')houseBackup();localStorage.setItem(key+'-secours-auto',JSON.stringify(get()));localStorage.setItem(key,JSON.stringify(row.donnees));apply(row.donnees);st.version=row.version;st.base=houseCanonical(row.donnees);changed=true;}
+ else if(remote){if(houseCanonical(get())!==local||$('modal').open)continue;// The local state is unchanged from the last confirmed server version (dirty=false).
+ // Do not create two additional full snapshots on every automatic remote update.
+ const previous=JSON.stringify(get()), incoming=JSON.stringify(row.donnees);
+ try{localStorage.setItem(key,incoming)}catch(e){
+  if(!mbQuotaError(e))throw e;
+  // Reclaim only exact duplicates of the still-persisted active document.
+  if(localStorage.getItem(key)!==previous)throw e;
+  const prefix=name==='maison'?'mabulle-maison-avant-partage-v63-':'mabulle-repas-avant-partage-v63-';
+  for(const k of [key+'-secours-auto',prefix+'0',prefix+'1']){
+   if(localStorage.getItem(k)===previous)localStorage.removeItem(k);
+  }
+  localStorage.setItem(key,incoming);
+ }
+ apply(row.donnees);st.version=row.version;st.base=houseCanonical(row.donnees);changed=true;}
  st.message='Synchronisé automatiquement';if(name==='maison'){st.last=new Date().toISOString();houseRemember();}else await mealRemember();
  mb76SharedProbes.set(st,{u,foyer:st.foyer,version:st.version,base:st.base,full:Date.now()});
  }catch(e){st.message=mbQuotaError(e)?'Stockage local saturé : libère les sauvegardes exportées.':e.message;issues.push(name+' : '+st.message);}finally{st.busy=false;}
