@@ -2007,23 +2007,84 @@ body.mb-authenticated main.landing #nav .sign span {font-size:44px!important;lin
    guestBook(p,e);
    generic(p,e,'Invités','Mes invités')
  }
+ function smsPhone(value){
+   let n=String(value||'').trim().replace(/\(0\)/g,'').replace(/[\s().\-–]/g,'');
+   if(n.startsWith('00'))n='+'+n.slice(2);
+   if(/^0[1-9]\d{8}$/.test(n))n='+33'+n.slice(1);
+   return /^\+?\d{6,15}$/.test(n)?n:'';
+ }
+ function smsRecipients(guests,book,manual){
+   let people=Array.isArray(book?.people)?book.people:[], byPhone=new Map(), missing=[];
+   let norm=x=>String(x||'').normalize('NFC').trim().replace(/\s+/g,' ').toLocaleLowerCase('fr');
+   function add(c){
+     let phone=smsPhone(c.phone);if(!phone)return false;
+     let prev=byPhone.get(phone);if(prev){if(c.manualId)prev.manualIds.push(c.manualId);return true}
+     byPhone.set(phone,{...c,phone,manualIds:c.manualId?[c.manualId]:[]});return true
+   }
+   for(let r of guests){
+     let matches=people.filter(x=>norm(x.name)===norm(r.name)),person=people.find(x=>r.contactId&&x.id===r.contactId)||(matches.length===1?matches[0]:null);
+     if(!person){missing.push(r.name+' · '+(matches.length>1?'Plusieurs fiches possibles':'Fiche non retrouvée'));continue}
+     let members=Array.isArray(person.members)?person.members:[],valid=0;
+     for(let m of members)if(add({name:m.name||person.name,phone:m.phone,house:person.name,source:'Famille & Amis'}))valid++;
+     if(!valid&&!add({name:person.name,phone:person.phone||r.phone,house:person.name,source:'Famille & Amis'}))missing.push(person.name+' · Aucun numéro utilisable');
+   }
+   for(let c of manual)if(!add({name:c.name,phone:c.phone,source:'Contact SMS enregistré',manualId:c.id}))missing.push(c.name+' · Numéro invalide');
+   return {recipients:[...byPhone.values()],missing}
+ }
+ function smsUri(nums,body,platform,alternate=false){
+   let separator=platform==='android'&&!alternate?';':',';
+   return 'sms:'+nums.join(separator)+(platform==='ios'?'&':'?')+'body='+encodeURIComponent(body)
+ }
  function invitations(p,e){
-   let {data,d}=carnet(e),contacts=data.contacts,selected=new Set();
-   let msg=el('textarea',null,p);msg.rows=5;msg.value=d.message||('Coucou ! 🎉\nJe t’invite à '+e.name+' !\n📅 '+formatDate(e.date)+(e.place?'\n📍 '+e.place:'')+(services(e).length?'\n🍽️ '+services(e).map(labelService).join(' et '):'')+'\nMerci de me confirmer ta présence. À bientôt ♡');msg.disabled=!writable();
-   if(writable())btn(p,'Enregistrer le message',()=>action(()=>changeCarnet(e,z=>z.message=msg.value)),'primary');
-   let actions=el('div',null,p,'actions');
-   btn(actions,'Copier',async()=>{try{await navigator.clipboard.writeText(msg.value);alert('Message copié.')}catch{msg.select();alert('Sélectionne et copie le message.')}});
-   function sms(nums,body){if(!nums.length)return alert('Sélectionne un invité.');if(nums.length>1&&!confirm('Les destinataires peuvent voir les numéros des autres. Continuer ?'))return;location.href='sms:'+nums.join(',')+(/iPad|iPhone|iPod/.test(navigator.userAgent)?'&':'?')+'body='+encodeURIComponent(body)}
-   btn(actions,'SMS groupé',()=>sms([...selected],msg.value),'primary');
-   btn(actions,'Imprimer',()=>{let w=window.open('','_blank');if(!w)return alert('Autorise les fenêtres contextuelles.');let a=w.document.createElement('article');a.style.cssText='margin:40px auto;padding:40px;max-width:500px;background:#fff0f5;border:3px solid #e8a9c2;border-radius:25px;text-align:center;font:20px Georgia;white-space:pre-wrap';a.textContent='🎀 '+e.name+'\n\n'+msg.value;w.document.body.append(a);w.print()});
-   addHeading(p,'Contacts de cet événement',()=>form('Ajouter un contact',[['name','Nom','text','',null,true],['phone','Téléphone','tel','',null,true]],v=>{
-     let phone=v.phone.replace(/[\s().-]/g,'');if(!v.name||!/^\+?\d{6,15}$/.test(phone))throw Error('Nom ou téléphone invalide.');
-     changeCarnet(e,(z,a)=>{let c=a.contacts.find(c=>c.phone===phone);if(!c){c={id:uid(),name:v.name,phone};a.contacts.push(c)}if(!z.phones.includes(c.id))z.phones.push(c.id)})
+   let {data,d}=carnet(e),contacts=data.contacts,selected=new Set(),owner=user();
+   let root=el('section',null,p,'mb-sms-panel');
+   el('h3','Mon message d’invitation',root);
+   let msg=el('textarea',null,root,'mb-sms-message');msg.rows=6;msg.setAttribute('aria-label','Message d’invitation');msg.value=d.message||('Coucou ! 🎉\nJe t’invite à '+e.name+' !\n📅 '+formatDate(e.date)+(e.place?'\n📍 '+e.place:'')+(services(e).length?'\n🍽️ '+services(e).map(labelService).join(' et '):'')+'\nMerci de me confirmer ta présence. À bientôt ♡');msg.disabled=!writable();
+   let saved=el('div',null,root,'actions');
+   if(writable())btn(saved,'Enregistrer le message',()=>action(()=>changeCarnet(e,z=>z.message=msg.value)),'primary');
+   async function copy(value,label){try{await navigator.clipboard.writeText(value);alert(label+' copié.')}catch{let m=$('modal');if(m.open)m.close();m.replaceChildren();el('h3',label,m);let t=el('textarea',null,m,'mb-sms-message');t.value=value;t.readOnly=true;btn(m,'Fermer',()=>m.close());m.showModal();t.focus();t.select()}}
+   btn(saved,'Copier le message',()=>copy(msg.value,'Message'));
+   btn(saved,'Imprimer',()=>{let w=window.open('','_blank');if(!w)return alert('Autorise les fenêtres contextuelles.');let a=w.document.createElement('article');a.style.cssText='margin:40px auto;padding:40px;max-width:500px;background:#fff0f5;border:3px solid #e8a9c2;border-radius:25px;text-align:center;font:20px Georgia;white-space:pre-wrap';a.textContent='🎀 '+e.name+'\n\n'+msg.value;w.document.body.append(a);w.print()});
+   let book=accountView?.admin?prochesBook():null,own=contacts.filter(c=>d.phones.includes(c.id));
+   let {recipients,missing}=smsRecipients(group(e),book,own);
+   el('h3','Destinataires',root);
+   el('small','Les numéros des foyers présents dans « Mes invités » sont récupérés automatiquement depuis Famille & Amis.',root);
+   if(!group(e).length)el('p','Ajoute d’abord les foyers à inviter dans l’onglet Mes invités.',root,'mbe-empty');
+   else if(!book?.people?.length)el('small','Carnet des proches indisponible sur cet appareil. Si nécessaire, actualise-le depuis Famille.',root);
+   let controls=el('div',null,root,'actions'),checks=[];
+   let tally=el('strong','',root,'mb-sms-tally');tally.setAttribute('aria-live','polite');
+   let all=btn(controls,'Tout sélectionner',()=>{for(let [ch,c] of checks){ch.checked=true;selected.add(c.phone)}update()});
+   let none=btn(controls,'Tout désélectionner',()=>{for(let [ch] of checks)ch.checked=false;selected.clear();update()});
+   let send=el('div',null,root,'actions mb-sms-send');
+   const platform=/Android/i.test(navigator.userAgent)?'android':/iPad|iPhone|iPod/i.test(navigator.userAgent)?'ios':'other';
+   function sms(nums,body,alternate=false){
+     if(user()!==owner)return alert('Compte changé : rouvre les invitations.');
+     nums=[...new Set(nums.map(smsPhone).filter(Boolean))];
+     if(!nums.length)return alert('Sélectionne au moins un destinataire.');
+     if(nums.length>1&&!confirm('Ouvrir la messagerie avec '+nums.length+' destinataires ? Ils peuvent voir les numéros des autres si la messagerie crée un groupe. Vérifie les destinataires avant d’envoyer.'))return;
+     location.href=smsUri(nums,body,platform,alternate)
+   }
+   let groupBtn=btn(send,'💬 SMS groupé',()=>sms([...selected],msg.value),'primary');
+   let copyNums=btn(send,'Copier les numéros',()=>copy([...selected].join(', '),'Numéros'));
+   let fallback=null;if(platform==='android')fallback=btn(send,'Autre ouverture SMS',()=>sms([...selected],msg.value,true));
+   el('small','Rien n’est envoyé automatiquement. Si Android ne reprend pas tous les numéros, essaie « Autre ouverture SMS » ou copie-les dans ta messagerie.',root);
+   if(!recipients.length)empty(root,'Aucun numéro disponible pour cet événement.');
+   for(let c of recipients){
+     let r=el('article',null,root,'mbe-line-card mb-sms-recipient'),label=el('label',null,r,'mb-sms-choice'),ch=el('input',null,label);ch.type='checkbox';ch.setAttribute('aria-label','Sélectionner '+c.name+' '+c.phone);
+     let i=el('div',null,label,'mbe-line-info');el('strong',c.name,i);el('small',c.phone+(c.house&&c.house!==c.name?' · '+c.house:''),i);el('small',c.source,i);
+     ch.onchange=()=>{ch.checked?selected.add(c.phone):selected.delete(c.phone);update()};checks.push([ch,c]);
+     let tools=el('div',null,r,'mbe-row-tools');btn(tools,'SMS',()=>sms([c.phone],msg.value));btn(tools,'Relancer',()=>sms([c.phone],'Coucou '+c.name+' ! As-tu pu confirmer ta présence à '+e.name+' ? Merci 🩷'));
+     if(writable()&&c.manualIds.length&&c.source!=='Famille & Amis')smallAction(tools,'Retirer',()=>changeCarnet(e,z=>z.phones=z.phones.filter(id=>!c.manualIds.includes(id))))
+   }
+   function update(){tally.textContent=selected.size+' destinataire(s) sélectionné(s) sur '+recipients.length;groupBtn.disabled=copyNums.disabled=!selected.size;if(fallback)fallback.disabled=!selected.size;all.disabled=!recipients.length||selected.size===recipients.length;none.disabled=!selected.size}
+   update();
+   if(missing.length){let det=el('details',null,root,'mbe-details');el('summary','⚠ '+missing.length+' fiche(s) sans numéro utilisable ou non retrouvée(s)',det);for(let n of missing)el('p',n,det);el('small','Vérifie les fiches dans Famille & Amis. Aucune ressaisie n’est nécessaire ici.',det)}
+   addHeading(root,'Contacts supplémentaires',()=>form('Ajouter un contact',[['name','Nom','text','',null,true],['phone','Téléphone','tel','',null,true]],v=>{
+     let phone=smsPhone(v.phone);if(!v.name||!phone)throw Error('Nom ou téléphone invalide.');
+     changeCarnet(e,(z,a)=>{let c=a.contacts.find(c=>smsPhone(c.phone)===phone);if(!c){c={id:uid(),name:v.name,phone};a.contacts.push(c)}if(!z.phones.includes(c.id))z.phones.push(c.id)})
    }));
-   let own=contacts.filter(c=>d.phones.includes(c.id));if(!own.length)empty(p,'Ajoute un contact pour lui envoyer une invitation.');
-   for(let c of own){let r=el('article',null,p,'mbe-line-card'),ch=el('input',null,r);ch.type='checkbox';ch.setAttribute('aria-label','Sélectionner '+c.name);ch.onchange=()=>ch.checked?selected.add(c.phone):selected.delete(c.phone);let i=el('div',null,r,'mbe-line-info');el('strong',c.name,i);el('small',c.phone,i);let b=el('div',null,r,'mbe-row-tools');btn(b,'SMS',()=>sms([c.phone],msg.value));btn(b,'Relancer',()=>sms([c.phone],'Coucou '+c.name+' ! As-tu pu confirmer ta présence à '+e.name+' ? Merci 🩷'));if(writable())smallAction(b,'Retirer',()=>changeCarnet(e,z=>z.phones=z.phones.filter(id=>id!==c.id)))}
-   let unused=contacts.filter(c=>!d.phones.includes(c.id));if(unused.length){let det=el('details',null,p,'mbe-details');el('summary','Contacts du carnet',det);for(let c of unused){let a=el('div',null,det,'mbe-contact');el('strong',c.name,a);if(writable()){btn(a,'Ajouter',()=>action(()=>changeCarnet(e,z=>z.phones.push(c.id))));btn(a,'Supprimer',()=>{if(confirm('Supprimer ce contact du carnet ?'))action(()=>changeCarnet(e,(z,d)=>{d.contacts=d.contacts.filter(x=>x.id!==c.id);for(let v of Object.values(d.events))if(Array.isArray(v.phones))v.phones=v.phones.filter(i=>i!==c.id)}))})}}}
-   el('small','Le carnet de contacts reste privé. Les SMS s’ouvrent dans ton application de messagerie : rien n’est envoyé automatiquement.',p)
+   let unused=contacts.filter(c=>!d.phones.includes(c.id));if(unused.length){let det=el('details',null,root,'mbe-details');el('summary','Anciens contacts SMS disponibles',det);for(let c of unused){let a=el('div',null,det,'mbe-contact');el('strong',c.name,a);if(writable()){btn(a,'Ajouter',()=>action(()=>changeCarnet(e,z=>{if(!z.phones.includes(c.id))z.phones.push(c.id)})));btn(a,'Supprimer',()=>{if(confirm('Supprimer ce contact du carnet SMS ? Les fiches Famille & Amis restent inchangées.'))action(()=>changeCarnet(e,(z,d)=>{d.contacts=d.contacts.filter(x=>x.id!==c.id);for(let v of Object.values(d.events))if(Array.isArray(v.phones))v.phones=v.phones.filter(i=>i!==c.id)}))})}}}
+   el('small','Les fiches Famille & Amis et les anciens contacts SMS restent inchangés.',root)
  }
  function quantities(p,e){
    if(!services(e).length){empty(p,'Aucun repas prévu pour cet événement.');return}let mode=field(p,'m','Service','select',services(e).at(-1),services(e).map(k=>[k,labelService(k)])),kind=field(p,'k','Type de repas','select','meal',[['meal','Repas complet'],['buffet','Apéritif dînatoire']]),out=el('div',null,p,'mbe-quantity-list');
@@ -2085,4 +2146,19 @@ body.mb-authenticated main.landing #nav .sign span {font-size:44px!important;lin
    let panel=el('div',null,root,'mbe-carnet-panel');if(section)renderSection(panel,e);else overview(panel,e)
  };
 })();
-</script><style>.mbe-page .mbe-carnet-hero{background:linear-gradient(120deg,#f6dce7,#eee0f6);padding:24px;border-radius:24px;color:#654653}.mbe-carnet-hero progress{width:100%;accent-color:#b86b90;height:12px}.mbe-carnet-tabs{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:8px;margin:16px 0;position:static!important;background:transparent!important;padding:0!important}.mbe-carnet-tabs button{background:#fff;color:#654653;border:1px solid #e8d7df;border-radius:13px;padding:12px 6px;font-size:13px;white-space:normal}.mbe-carnet-tabs button[aria-pressed=true]{background:#eec4d7;border-color:#b86b90;font-weight:700}.mbe-carnet-panel{background:#fff;border:1px solid #efdee4;border-radius:20px;padding:14px;min-width:0}@media(max-width:600px){.mbe-carnet-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}.mbe-page .mbe-carnet-hero{padding:16px}.mbe-carnet-panel{padding:10px}}</style><style>.mb-proches{margin-top:24px;padding:16px;border-radius:20px;background:#fff0f7;color:#503b4d}.mb-proches details{padding:10px;border-radius:13px;margin:9px 0}.mb-proches summary{cursor:pointer;font-weight:700}.mb-proche-card{background:white;border-radius:15px;padding:12px;margin:9px 0}.mb-proche-head{display:flex;gap:12px;align-items:center}.mb-proche-avatar{width:58px;height:58px;flex:0 0 58px;border-radius:50%;object-fit:cover;background:#e9dffb;display:grid;place-items:center;font-weight:bold}.mb-proche-card small,.mb-proche-card strong{display:block;margin:4px 0}.mb-proche-card small{padding:3px 6px;border-radius:7px}.mb-proche-card a{display:inline-block;margin:7px;color:#79436b}.mb-proches input[type=search]{width:100%;margin:8px 0}</style><style>.mb-person-birth{background:#f4e8fa;border:1px solid #e3cce9;border-radius:15px;padding:12px;margin:10px 0}.mb-person-birth label{display:block;margin:6px 0}</style></body></html>
+</script><style>.mbe-page .mbe-carnet-hero{background:linear-gradient(120deg,#f6dce7,#eee0f6);padding:24px;border-radius:24px;color:#654653}.mbe-carnet-hero progress{width:100%;accent-color:#b86b90;height:12px}.mbe-carnet-tabs{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:8px;margin:16px 0;position:static!important;background:transparent!important;padding:0!important}.mbe-carnet-tabs button{background:#fff;color:#654653;border:1px solid #e8d7df;border-radius:13px;padding:12px 6px;font-size:13px;white-space:normal}.mbe-carnet-tabs button[aria-pressed=true]{background:#eec4d7;border-color:#b86b90;font-weight:700}.mbe-carnet-panel{background:#fff;border:1px solid #efdee4;border-radius:20px;padding:14px;min-width:0}@media(max-width:600px){.mbe-carnet-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}.mbe-page .mbe-carnet-hero{padding:16px}.mbe-carnet-panel{padding:10px}}</style><style>.mb-proches{margin-top:24px;padding:16px;border-radius:20px;background:#fff0f7;color:#503b4d}.mb-proches details{padding:10px;border-radius:13px;margin:9px 0}.mb-proches summary{cursor:pointer;font-weight:700}.mb-proche-card{background:white;border-radius:15px;padding:12px;margin:9px 0}.mb-proche-head{display:flex;gap:12px;align-items:center}.mb-proche-avatar{width:58px;height:58px;flex:0 0 58px;border-radius:50%;object-fit:cover;background:#e9dffb;display:grid;place-items:center;font-weight:bold}.mb-proche-card small,.mb-proche-card strong{display:block;margin:4px 0}.mb-proche-card small{padding:3px 6px;border-radius:7px}.mb-proche-card a{display:inline-block;margin:7px;color:#79436b}.mb-proches input[type=search]{width:100%;margin:8px 0}</style><style>.mb-person-birth{background:#f4e8fa;border:1px solid #e3cce9;border-radius:15px;padding:12px;margin:10px 0}.mb-person-birth label{display:block;margin:6px 0}</style>
+
+<style>
+.mb-sms-panel{display:flex;flex-direction:column;gap:12px;width:100%;min-width:0;box-sizing:border-box}
+.mb-sms-panel .mb-sms-message,dialog .mb-sms-message{display:block;width:100%!important;max-width:100%!important;min-width:0!important;box-sizing:border-box!important;min-height:180px;resize:vertical;font-size:16px!important;line-height:1.55;padding:12px!important;margin:0!important}
+.mb-sms-panel .actions{display:flex;flex-wrap:wrap;gap:8px;min-width:0}
+.mb-sms-panel .mb-sms-choice{display:flex!important;align-items:center;gap:10px;flex:1;min-width:0;margin:0!important;padding:0!important}
+.mb-sms-panel .mb-sms-choice input{width:24px!important;height:24px!important;margin:0!important;accent-color:#b46a8b;flex:none}
+.mb-sms-panel .mb-sms-recipient{flex-wrap:wrap;min-width:0}
+.mb-sms-panel .mb-sms-tally{color:#80526a}
+.mb-sms-panel .mb-sms-recipient .mbe-row-tools{flex-wrap:wrap}
+.mb-sms-panel .mb-sms-recipient .mbe-line-info{overflow-wrap:anywhere}
+@media(max-width:600px){.mb-sms-panel .mb-sms-send button.primary{width:100%;min-height:44px}.mb-sms-panel .mb-sms-message{min-height:220px}.mb-sms-panel .mb-sms-recipient .mbe-row-tools{margin-left:34px}}
+</style>
+
+</body></html>
