@@ -1582,11 +1582,11 @@ body.mb-authenticated main.landing #nav .sign span {font-size:44px!important;lin
    }catch(e){if(user()!==expected)return;ready=false;rows=[];notice=/ma_bulle_listes|PGRST20|42P01|Erreur 404/.test(e.message)?'Installation Supabase nécessaire : exécute le fichier SQL fourni. Tes anciennes listes restent intactes.':e.message}
    finally{busy=false;if(user()===expected){updateStatus();if(before!==canon(rows)||oldReady!==ready||oldNotice!==notice||pending.length||legacyError)safeRender()}}
  }
- async function change(r,d,shared,deleted=false){
+ async function change(r,d,shared,deleted=false,focus=true){
    if(!writable())throw Error('Listes en lecture seule.');if(!ready||busy||writing)throw Error('Attends la fin de la synchronisation, puis réessaie.');
    if(r&&!current(r))throw Error('Liste introuvable ou accès retiré.');
    writing=true;notice='';updateStatus();let expected=u;
-   try{let out=await send(r,d,shared,deleted);if(!deleted)selected=out.id;else selected=null;return out}
+   try{let out=await send(r,d,shared,deleted);if(focus){if(!deleted)selected=out.id;else selected=null}return out}
    catch(e){notice='Modification non confirmée. Actualise avant de réessayer.';throw Error(e.message+' — actualise la liste avant de réessayer.')}
    finally{writing=false;updateStatus();if(user()===expected)safeRender()}
  }
@@ -1655,6 +1655,44 @@ body.mb-authenticated main.landing #nav .sign span {font-size:44px!important;lin
    await change(null,{name:('Achats · '+e.name).slice(0,200),icon:'🛒',color:palette[3],items:[],eventRef:e.id},mode==='shared');
    active='Courses';render();window.scrollTo(0,0);return true;
  };
+ // Generated lines are tracked separately: manually added / edited items and checked
+ // purchases survive every regeneration. Purchased quantities count towards the target.
+ function mbBuffetMerge(previous,ingredients,makeId){
+   let normalize=v=>String(v||'').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/œ/g,'oe').toLowerCase();
+   let source='buffet-v1', fmt=(q,u)=>q+' '+u, warnings=0;
+   let goals=new Map(ingredients.map(x=>[x.key,x])), keep=[], pending=new Map(), bought=new Map(), manualNames=new Set(), overrides=new Set();
+   for(let t of previous){
+     if(t.buffetSource!==source||!t.buffetKey){keep.push(t);manualNames.add(normalize(t.name));continue}
+     let clean=t.name===t.buffetName&&t.qty===fmt(t.buffetQuantity,t.buffetUnit)&&!t.note&& !t.price;
+     if(!clean){keep.push(t);overrides.add(t.buffetKey);manualNames.add(normalize(t.name));warnings++;continue}
+     if(t.done){keep.push(t);bought.set(t.buffetKey,(bought.get(t.buffetKey)||0)+Math.max(0,+t.buffetQuantity||0));continue}
+     if(!pending.has(t.buffetKey))pending.set(t.buffetKey,t)
+   }
+   for(let [key,x] of goals){
+     if(!x.qty)continue;
+     if(overrides.has(key)||manualNames.has(normalize(x.name))){if(!overrides.has(key))warnings++;continue}
+     let qty=Math.max(0,x.qty-(bought.get(key)||0));if(!qty)continue;
+     let prev=pending.get(key);
+     keep.push({...(prev||{}),id:prev?.id||makeId(),name:x.name,qty:fmt(qty,x.unit),price:'',note:'',done:false,buffetSource:source,buffetKey:key,buffetName:x.name,buffetQuantity:qty,buffetUnit:x.unit});
+   }
+   return {items:keep,warnings}
+ }
+ window.mbEventBuffetSync=async(e,ingredients,options={})=>{
+   stateReset();if(!allowed()||!writable())throw Error('Tes listes sont en lecture seule ou indisponibles.');
+   if(user()!==options.expectedUser||!options.isCurrent?.())throw Error('Buffet modifié : relance le calcul.');
+   if(busy||writing)throw Error('Synchronisation en cours, réessaie dans quelques instants.');
+   await refresh(true,false);
+   if(!ready)throw Error(notice||'Les listes en ligne ne sont pas disponibles.');
+   if(user()!==options.expectedUser||!options.isCurrent?.())throw Error('Les confirmations ont changé : relance le calcul.');
+   let candidates=rows.filter(x=>!x.supprime&&x.donnees?.eventRef===e.id),owned=candidates.filter(own),r=owned.length===1?owned[0]:candidates.length===1?candidates[0]:null;
+   if(!r&&candidates.length)throw Error('Plusieurs listes liées à cet événement : sélection à vérifier dans Mes listes.');
+   if(!r&&!options.create)throw Error('Liste absente : recrée-la depuis le buffet.');
+   let d=r?clone(r.donnees):{name:('Achats · '+e.name).slice(0,200),icon:'🛒',color:palette[3],items:[],eventRef:e.id};
+   let merged=mbBuffetMerge(d.items,ingredients,id);d.items=merged.items;
+   if(!r||canon(d)!==canon(r.donnees)){let written=await change(r,d,!!r?.partenaire,false,false);if(options.open)selected=written.id}
+   if(options.open){if(r)selected=r.id;active='Courses';render();window.scrollTo(0,0)}
+   return {warnings:merged.warnings}
+ };
  window.mbOpenQuickGroceries=()=>{selected='groceries';render();let b=document.querySelector('.mbq-launch');if(b)b.click();else {let tries=0;let timer=setInterval(()=>{let b=document.querySelector('.mbq-launch');if(b||++tries>30||active!=='Courses'){clearInterval(timer);if(b&&active==='Courses')b.click()}},200)}};
  shoppingPage=function(p){
    stateReset();let root=el('section',null,p,'mb-lists');if(selected==='groceries'){btn(root,'← Mes listes',()=>{selected=null;render()});original(root);return}
@@ -1668,7 +1706,7 @@ body.mb-authenticated main.landing #nav .sign span {font-size:44px!important;lin
      for(let t of d.items){
        let row=el('div',null,root,'mb-list-row'),check=el('input',null,row);check.type='checkbox';check.checked=!!t.done;check.disabled=!writable();check.setAttribute('aria-label',t.name);
        check.onchange=()=>{let checked=check.checked;check.checked=!!t.done;action(()=>{let next=clone(d);next.items.find(y=>y.id===t.id).done=checked;return change(r,next,!!r.partenaire)})};
-       let info=el('div',null,row),nm=el('strong',t.name,info);if(t.done)nm.style.textDecoration='line-through';el('small',[t.qty,t.price,t.note].filter(Boolean).join(' · '),info);
+       let info=el('div',null,row),nm=el('strong',t.name,info);if(t.done)nm.style.textDecoration='line-through';el('small',[t.qty,t.price,t.note].filter(Boolean).join(' · '),info);if(t.buffetSource==='buffet-v1')el('small','🍹 Buffet automatique',info);
        if(writable()){btn(row,'⋯',()=>editItem(r,t));btn(row,'×',()=>{if(confirm('Supprimer cet élément ?'))action(()=>{let next=clone(d);next.items=next.items.filter(y=>y.id!==t.id);return change(r,next,!!r.partenaire)})})}
      }
      return
@@ -1786,6 +1824,7 @@ body.mb-authenticated main.landing #nav .sign span {font-size:44px!important;lin
  function commit(next){
    ensureCurrent();
    localStorage.setItem('mabulle-events-v1',JSON.stringify(next));events=next;render();
+   let current=next.find(x=>x.id===eventId);if(current)queueBuffetSync(current);
    clearTimeout(window.mbEventSaveTimer);window.mbEventSaveTimer=setTimeout(()=>window.mbHouseSyncNow?.(),1000);
  }
  function change(e,fn){
@@ -2103,9 +2142,157 @@ body.mb-authenticated main.landing #nav .sign span {font-size:44px!important;lin
      if(writable()){let tools=el('div',null,a,'mbe-row-tools');smallAction(tools,'Modifier',()=>form('Modifier',fields.map(([k,l,t])=>[k,l,t,x[k]||'',null,k==='name']),v=>changeCarnet(e,d=>Object.assign(d[key][i],v))));smallAction(tools,'Supprimer',()=>{if(confirm('Supprimer cet élément ?'))changeCarnet(e,d=>d[key].splice(i,1))})}
    });
  }
+ // Buffet: quantities are calculated from confirmed guests, not invitations pending.
+ const buffetCategories=[
+   ['cold','🥒 Bouchées froides','#e4f0e2',6],
+   ['hot','🥐 Bouchées chaudes','#f9e3ce',7],
+   ['sweet','🧁 Mignardises','#f5dce7',3],
+   ['soft','🍹 Cocktails sans alcool','#e2eafa',1],
+   ['alcohol','🥂 Cocktails avec alcool','#eaddf4',0]
+ ];
+ // [id, category, name, minutes, yield, estimated cost per batch, prep phase, ingredients, instructions]
+ const buffetRecipes=[
+ ['wrap-ham','cold','Mini-wraps jambon & fromage frais',15,24,7,'Jour J',[['Tortillas',4,'unité'],['Jambon',200,'g'],['Fromage frais',200,'g'],['Salade',80,'g']],'Tartiner, garnir, rouler bien serré, réfrigérer et découper en 6.'],
+ ['wrap-salmon','cold','Mini-wraps saumon & concombre',15,24,12,'Jour J',[['Tortillas',4,'unité'],['Saumon fumé',200,'g'],['Fromage frais',200,'g'],['Concombre',1,'unité']],'Tartiner, ajouter le saumon et de fines lamelles de concombre. Rouler, garder au frais et découper.'],
+ ['brochettes','cold','Brochettes tomate & mozzarella',10,20,6,'Jour J',[['Tomates cerises',250,'g'],['Mozzarella',250,'g'],['Basilic',1,'bouquet']],'Alterner tomate, mozzarella et basilic sur des piques. Réfrigérer.'],
+ ['crudites','cold','Crudités & houmous',10,20,5,'Jour J',[['Carottes',400,'g'],['Concombre',1,'unité'],['Houmous',200,'g']],'Couper les légumes en bâtonnets et servir avec le houmous.'],
+ ['charcut','cold','Plateau charcuterie & fromage',10,20,9,'Jour J',[['Charcuterie',300,'g'],['Emmental',200,'g'],['Pain',200,'g']],'Disposer en petites bouchées, protéger et garder au frais.'],
+ ['puff','hot','Roulés feuilletés aux saucisses',15,24,5,'J-1',[['Pâte feuilletée',1,'unité'],['Saucisses cocktail',24,'unité'],['Œufs',1,'unité']],'Enrouler les saucisses dans la pâte, dorer à l’œuf, puis cuire le jour J à 190 °C environ 15–20 min.'],
+ ['pesto','hot','Torsades au pesto',10,20,5,'J-1',[['Pâte feuilletée',2,'unité'],['Pesto',100,'g'],['Emmental',80,'g']],'Étaler le pesto, refermer, couper en bandes et torsader. Cuire environ 15 min à 190 °C le jour J.'],
+ ['pizza','hot','Mini-pizzas jambon fromage',15,20,5.5,'J-1',[['Pâte à pizza',1,'unité'],['Sauce tomate',150,'g'],['Jambon',100,'g'],['Mozzarella',150,'g']],'Découper la pâte en petits disques, garnir puis cuire le jour J à 200 °C environ 12–15 min.'],
+ ['croque','hot','Mini-croque-monsieur',15,24,6.5,'Jour J',[['Pain de mie',12,'tranche'],['Jambon',150,'g'],['Emmental',160,'g']],'Monter 6 croques, cuire au four ou à l’Airfryer jusqu’à ce qu’ils soient dorés, puis couper en 4.'],
+ ['quiche','hot','Mini-bouchées de quiche',15,24,5.5,'J-1',[['Pâte brisée',1,'unité'],['Œufs',3,'unité'],['Crème fraîche',200,'ml'],['Lardons',150,'g']],'Garnir un moule avec la pâte et les ingrédients battus, cuire environ 30 min à 180 °C. Refroidir, réfrigérer et couper.'],
+ ['burger','hot','Mini-burgers express',25,12,10,'Jour J',[['Mini-pains burger',12,'unité'],['Bœuf haché',360,'g'],['Cheddar',120,'g'],['Ketchup',60,'g']],'Former 12 mini-steaks, cuire à cœur puis monter avec fromage et sauce.'],
+ ['brownie','sweet','Brownies en petits carrés',15,24,5.5,'J-1',[['Chocolat',200,'g'],['Beurre',120,'g'],['Sucre',120,'g'],['Œufs',3,'unité'],['Farine',80,'g']],'Fondre chocolat et beurre, mélanger avec les autres ingrédients, cuire environ 20 min à 170 °C et découper après refroidissement.'],
+ ['verrine','sweet','Verrines framboise & spéculoos',15,12,8,'J-1',[['Spéculoos',150,'g'],['Mascarpone',250,'g'],['Fromage blanc',200,'g'],['Framboises',250,'g']],'Alterner biscuits émiettés, crème mascarpone-fromage blanc et framboises. Garder au froid.'],
+ ['madeleine','sweet','Mini-madeleines',15,24,3.5,'J-1',[['Farine',150,'g'],['Œufs',2,'unité'],['Beurre',120,'g'],['Sucre',100,'g'],['Levure chimique',5,'g']],'Mélanger, répartir dans les moules et cuire environ 8–10 min à 190 °C.'],
+ ['mojito','soft','Virgin mojito framboise',10,8,7,'Jour J',[['Limonade',1200,'ml'],['Framboises',150,'g'],['Citron vert',3,'unité'],['Menthe',1,'bouquet']],'Écraser légèrement fruits et menthe, ajouter citron, limonade et glaçons juste avant de servir.'],
+ ['sunrise','soft','Sunrise orange & ananas',5,8,4.5,'Jour J',[['Jus d’orange',800,'ml'],['Jus d’ananas',600,'ml'],['Grenadine',80,'ml']],'Mélanger les jus bien frais, ajouter un filet de grenadine dans chaque verre.'],
+ ['soft-soda','soft','Jus de fruits & limonade',2,8,3.5,'Jour J',[['Jus de fruits',800,'ml'],['Limonade',800,'ml']],'Servir séparément les boissons fraîches.'],
+ ['punch','alcohol','Punch maison',10,10,10,'J-1',[['Rhum',200,'ml'],['Jus multifruits',1200,'ml'],['Jus d’ananas',400,'ml'],['Citron vert',2,'unité']],'Mélanger, réfrigérer et servir uniquement aux adultes qui le souhaitent.'],
+ ['champagne','alcohol','Soupe champenoise',5,8,11,'Jour J',[['Crémant',750,'ml'],['Triple sec',80,'ml'],['Citron',2,'unité'],['Sirop de sucre',60,'ml']],'Mélanger citron, sucre et triple sec puis ajouter le crémant frais au moment de servir. Réservé aux adultes.']
+ ].map(([id,cat,name,time,yieldN,cost,phase,ingredients,steps])=>({id,cat,name,time,yieldN,cost,phase,ingredients,steps}));
+ const buffetDefaults=['wrap-ham','brochettes','crudites','puff','pizza','croque','brownie','verrine','mojito','sunrise'];
+ const bfmt=n=>Number(n).toLocaleString('fr-FR',{maximumFractionDigits:2});
+ function buffetConfig(e){
+   let b=e.buffet||{}, choices=Array.isArray(b.choices)?b.choices.filter(x=>buffetRecipes.some(r=>r.id===x)):buffetDefaults.slice();
+   let choicesSet=[...new Set(choices)], service=presence(e).includes(b.service)?b.service:presence(e).at(-1);
+   return {...b,choices:choicesSet,service,adultDrinkers:Math.max(0,Math.floor(+b.adultDrinkers||0)),stock:b.stock===true,extraAdults:Math.max(0,Math.floor(+b.extraAdults||0)),extraChildren:Math.max(0,Math.floor(+b.extraChildren||0))};
+ }
+ function buffetCalculate(e,b,stockLookup=()=>0){
+   let invited=group(e).filter(r=>r[b.service]==='Oui'),count=k=>invited.reduce((sum,r)=>sum+Math.max(0,Math.floor(+r[k]||0)),0);
+   let confirmedAdults=count('adults'),confirmedChildren=count('children'),a=confirmedAdults+b.extraAdults,c=confirmedChildren+b.extraChildren,n=a+c*.6,persons=a+c;
+   let selected=buffetRecipes.filter(r=>b.choices.includes(r.id)),ingredients=new Map(),dishes=[],cost=0;
+   let add=(name,qty,unit)=>{
+     if(qty<=0)return;let key=stockNorm(name)+'|'+stockNorm(unit),old=ingredients.get(key);
+     if(old)old.raw+=qty;else ingredients.set(key,{key,name,unit,raw:qty})
+   };
+   for(let [cat,,,target] of buffetCategories){
+     let rs=selected.filter(r=>r.cat===cat);if(!rs.length)continue;
+     let total=Math.ceil(cat==='alcohol'?Math.min(a,b.adultDrinkers):cat==='soft'?persons*target:n*target);
+     for(let [i,r] of rs.entries()){
+       let qty=Math.floor(total/rs.length)+(i<total%rs.length?1:0),factor=qty/r.yieldN;
+       dishes.push({...r,qty,estimate:r.cost*factor});cost+=r.cost*factor;
+       for(let [name,v,unit] of r.ingredients)add(name,v*factor,unit)
+     }
+   }
+   if(persons&&selected.length){add('Eau',persons*500,'ml');cost+=persons*.2}
+   let round=(q,u)=>['g','ml'].includes(u)?Math.ceil(q/10)*10:Math.ceil(q);
+   let items=[...ingredients.values()].map(({raw,...x})=>{let total=round(raw,x.unit),inStock=Math.max(0,stockLookup(x.name,x.unit)||0),qty=round(Math.max(0,total-(b.stock?inStock:0)),x.unit);return {...x,total,inStock,qty}}).sort((a,b)=>a.name.localeCompare(b.name,'fr'));
+   return {confirmedAdults,confirmedChildren,a,c,dishes,items,cost,persons,n};
+ }
+ function buffetStock(e,name,unit){
+   if(!accountAllowed('Repas')||mealSync.user!==user()||mealSync.version==null)return 0;
+   let eventDate=validDate(e.date)?e.date:today();
+   return (meal.stock||[]).filter(t=>stockNorm(t.name)===stockNorm(name)&&stockNorm(t.unit)===stockNorm(unit)&&!(t.kind==='DLC'&&t.end&&t.end<eventDate)).reduce((n,t)=>n+Math.max(0,+t.q||0),0)
+ }
+ function buffetResult(e){return buffetCalculate(e,buffetConfig(e),(name,unit)=>buffetStock(e,name,unit))}
+ // Consent is stored per account and event, so opening a shared event cannot activate
+ // an automatic write into the other person's list.
+ const buffetSyncTimers=new Map(), buffetSyncSignatures=new Map(), buffetSyncMessages=new Map(),buffetSyncInFlight=new Set();
+ function buffetAutoKey(e){return 'mb-buffet-auto-v1:'+user()+':'+e.id}
+ function buffetAutoOn(e){try{return localStorage.getItem(buffetAutoKey(e))==='yes'}catch{return false}}
+ function buffetStatus(e,t){buffetSyncMessages.set(buffetAutoKey(e),t);let s=document.getElementById('mb-buffet-sync');if(s&&s.dataset.eventId===e.id)s.textContent=t}
+ function buffetSignature(e){return JSON.stringify(buffetResult(e).items.map(x=>[x.key,x.qty,x.unit]))}
+ function queueBuffetSync(e,force=false){
+   if(!e||!user()||!writable()||!buffetAutoOn(e)||e.archived)return;
+   let key=buffetAutoKey(e),owner=user(),sig=buffetSignature(e);if(buffetSyncInFlight.has(key)||(!force&&buffetSyncSignatures.get(key)===sig))return;
+   if(buffetSyncTimers.has(key))clearTimeout(buffetSyncTimers.get(key));
+   buffetSyncTimers.set(key,setTimeout(async()=>{
+     buffetSyncTimers.delete(key);
+     if(user()!==owner)return;let current=events.find(x=>x.id===e.id);if(!current||!buffetAutoOn(current)||current.archived)return;
+     // Keep a previous basket intact when all confirmations are reset to zero.
+     if(!buffetResult(current).persons){buffetStatus(current,'Aucun convive confirmé : panier précédent conservé.');return}
+     try{await syncBuffet(current,false,false)}catch(err){buffetStatus(current,'⚠ '+err.message+' · utilise Actualiser mon panier.')}
+   },900))
+ }
+ async function syncBuffet(e,create=false,open=false){
+   ensureCurrent();let owner=user(),result=buffetResult(e),sig=buffetSignature(e);
+   if(!result.persons)throw Error('Confirme des invités (ou ajoute tes convives du foyer) avant de générer.');
+   if(!window.mbEventBuffetSync)throw Error('Module Listes indisponible.');
+   let key=buffetAutoKey(e);if(buffetSyncInFlight.has(key))throw Error('Mise à jour déjà en cours.');
+   if(buffetSyncTimers.has(key)){clearTimeout(buffetSyncTimers.get(key));buffetSyncTimers.delete(key)}
+   buffetSyncInFlight.add(key);
+   try{
+     buffetStatus(e,'☁ Mise à jour du panier…');
+     let outcome=await window.mbEventBuffetSync(e,result.items,{create,open,expectedUser:owner,isCurrent:()=>user()===owner&&events.some(x=>x.id===e.id&&buffetSignature(x)===sig)});
+     if(user()!==owner)return;
+     if(create)localStorage.setItem(key,'yes');
+     buffetSyncSignatures.set(key,sig);
+     buffetStatus(e,'✓ Panier à jour'+(outcome.warnings?' · '+outcome.warnings+' article(s) manuel(s) ou modifié(s) à vérifier':'')+'.')
+   }finally{
+     buffetSyncInFlight.delete(key);
+     if(user()===owner){let current=events.find(x=>x.id===e.id);if(current&&buffetSignature(current)!==sig)queueBuffetSync(current)}
+   }
+ }
+ function buffetPage(p,e){
+   let b=buffetConfig(e),r=buffetResult(e),root=el('section',null,p,'mb-buffet');
+   function save(patch){action(()=>change(e,x=>x.buffet={...buffetConfig(x),...patch}))}
+   let hero=el('div',null,root,'mb-buffet-hero');el('h3','🍹 Mon apéro dînatoire',hero);el('small','Compose ton buffet en cochant les recettes. Quantités calculées sur les réponses Oui.',hero);
+   let service=field(hero,'service','Pour quel repas ?','select',b.service,presence(e).map(k=>[k,labelService(k)]));service.disabled=!writable();service.onchange=()=>save({service:service.value});
+   let stats=el('div',null,hero,'mbe-stats');for(let [n,label] of [[r.confirmedAdults,'Adultes confirmés'],[r.confirmedChildren,'Enfants confirmés'],[money(r.cost),'Budget ingrédients estimé']]){let box=el('div',null,stats);el('strong',String(n),box);el('small',label,box)}
+   if(b.extraAdults||b.extraChildren)el('small','Avec les convives supplémentaires : '+r.a+' adultes et '+r.c+' enfants.',hero);
+   let extras=el('details',null,hero,'mbe-details');el('summary','Ajouter les membres du foyer non comptés / régler les boissons',extras);
+   let adult=field(extras,'adult','Adultes supplémentaires','number',b.extraAdults),child=field(extras,'child','Enfants supplémentaires','number',b.extraChildren),drinkers=field(extras,'drinkers','Adultes souhaitant un cocktail alcoolisé (1 verre prévu chacun)','number',b.adultDrinkers);
+   for(let i of [adult,child,drinkers]){i.step='1';i.max='1000';i.disabled=!writable()}
+   if(writable())btn(extras,'Enregistrer ces réglages',()=>save({extraAdults:Math.min(1000,Math.max(0,Math.floor(+adult.value||0))),extraChildren:Math.min(1000,Math.max(0,Math.floor(+child.value||0))),adultDrinkers:Math.min(1000,Math.max(0,Math.floor(+drinkers.value||0)))}));
+   if(!r.persons)el('p','Aucun convive confirmé pour ce service. Tu peux déjà choisir tes recettes.',root,'mbe-empty');
+   let shortcuts=el('div',null,root,'actions');btn(shortcuts,'🛒 Voir mon panier',()=>root.querySelector('.mb-buffet-basket')?.scrollIntoView({behavior:'smooth',block:'start'}));if(writable()){btn(shortcuts,'Menu facile suggéré',()=>save({choices:buffetDefaults.slice()}));btn(shortcuts,'Tout désélectionner',()=>save({choices:[]}))}
+   for(let [cat,title,color] of buffetCategories){
+     let box=el('section',null,root,'mb-buffet-cat');box.style.setProperty('--tone',color);
+     el('h3',title,box,'mb-buffet-sign');let grid=el('div',null,box,'mb-buffet-grid');
+     for(let rec of buffetRecipes.filter(x=>x.cat===cat)){
+       let d=r.dishes.find(x=>x.id===rec.id),card=el('article',null,grid,'mb-buffet-recipe');card.dataset.selected=String(!!d);
+       let top=el('label',null,card,'mb-buffet-choice'),ck=el('input',null,top);ck.type='checkbox';ck.checked=!!d;ck.disabled=!writable();ck.setAttribute('aria-label',rec.name);el('strong',rec.name,top);
+       ck.onchange=()=>save({choices:ck.checked?[...new Set([...b.choices,rec.id])]:b.choices.filter(x=>x!==rec.id)});
+       let info=el('div',null,card,'mb-buffet-recipeinfo');foodVisual(info,rec.name,'recipe',false,false);let meta=el('div',null,info);el('small',rec.time+' min actives · '+rec.phase,meta);
+       el('strong',d?bfmt(d.qty)+' '+(cat==='soft'||cat==='alcohol'?'verres':'pièces'):'Recette pour '+rec.yieldN,meta);el('small',d?money(d.estimate)+' estimés':money(rec.cost)+' / recette',meta);
+       btn(card,'Voir la recette',()=>modal(rec.name,host=>{foodVisual(host,rec.name,'recipe',writable(),true);el('strong','Pour '+rec.yieldN+' '+(cat==='soft'||cat==='alcohol'?'verres':'pièces'),host);for(let [name,q,unit] of rec.ingredients)el('p',bfmt(q)+' '+unit+' · '+name,host);if(d?.qty){let det=el('details',null,host);det.open=true;el('summary','Quantités pour mes '+d.qty+' '+(cat==='soft'||cat==='alcohol'?'verres':'pièces'),det);for(let [name,q,unit] of rec.ingredients){let scaled=q*d.qty/rec.yieldN;el('p',bfmt(Math.ceil(scaled))+' '+unit+' · '+name,det)}}el('p',rec.steps,host);el('small','Préparation : '+rec.time+' min actives, hors cuisson et repos.',host);return()=>null},()=>{},'Fermer'));
+     }
+   }
+   let planning=el('details',null,root,'mbe-details');el('summary','📅 Mon planning de préparation',planning);
+   for(let phase of ['J-2','J-1','Jour J']){el('strong',phase,planning);if(phase==='J-2')el('p','Faire les courses, vérifier le matériel et préparer les contenants.',planning);else{let ds=r.dishes.filter(d=>d.phase===phase&&d.qty);if(!ds.length)el('small','Rien de prévu',planning);for(let d of ds)el('p',d.name+' · '+d.qty+' '+(['soft','alcohol'].includes(d.cat)?'verres':'pièces'),planning)}}
+   el('small','Conserve les préparations périssables au réfrigérateur et sors-les au dernier moment.',planning);
+   let basket=el('section',null,root,'mb-buffet-basket');el('h3','🛒 Mon panier calculé',basket);
+   let linked=mealSync.user===user()&&mealSync.version!==null&&accountAllowed('Repas');
+   let stockLabel=el('label',null,basket,'mb-buffet-choice'),stockCheck=el('input',null,stockLabel);stockCheck.type='checkbox';stockCheck.checked=b.stock;stockCheck.disabled=!writable()||!linked;stockCheck.onchange=()=>save({stock:stockCheck.checked});el('span','Déduire les stocks connus',stockLabel);
+   el('small',linked?'Seules les quantités de même nom et unité, utilisables à la date prévue, sont déduites. Vérifie le stock avant les courses.':'Stocks communs non chargés : aucune déduction appliquée.',basket);
+   if(!r.items.length)empty(basket,'Sélectionne des recettes et confirme au moins un convive.');
+   for(let x of r.items){let line=el('div',null,basket,'mb-buffet-ingredient'),left=el('div',null,line);el('strong',x.name,left);if(x.inStock)el('small',bfmt(x.inStock)+' '+x.unit+' en stock',left);el('strong',x.qty?bfmt(x.qty)+' '+x.unit:'En stock ✓',line)}
+   el('small','Estimations moyennes, hors gâteau, condiments non listés, emballages et promotions. Les portions sont réparties entre les recettes cochées. Aliments : un enfant compte pour 60 % d’une portion adulte ; boissons sans alcool prévues pour tous.',basket);
+   let status=el('p',buffetSyncMessages.get(buffetAutoKey(e))||(buffetAutoOn(e)?'Actualisation automatique activée.':'Génère ta liste une première fois pour activer le suivi. Si aucune liste n’existe, elle sera créée en privé.'),basket);status.id='mb-buffet-sync';status.dataset.eventId=e.id;status.setAttribute('aria-live','polite');
+   let bar=el('div',null,basket,'actions');
+   if(writable()){
+     let submit=btn(bar,buffetAutoOn(e)?'↻ Actualiser mon panier':'Créer / alimenter mon panier',async()=>{submit.disabled=true;try{await syncBuffet(e,true,false);if(active==='Mes événements'&&eventId===e.id)render()}catch(err){buffetStatus(e,'⚠ '+err.message)}finally{submit.disabled=false}},'primary');submit.disabled=!r.persons||!r.items.length;
+     if(buffetAutoOn(e))btn(bar,'Suspendre l’actualisation',()=>{localStorage.removeItem(buffetAutoKey(e));render()});
+   }
+   btn(bar,'Ouvrir la liste de courses',async()=>{try{if(!await window.mbEventShoppingList(e,'open'))buffetStatus(e,'Aucune liste dédiée : génère ton panier.')}catch(err){buffetStatus(e,'⚠ '+err.message)}});
+   btn(bar,'Copier le panier',async()=>{let value=r.items.filter(x=>x.qty).map(x=>x.name+' : '+bfmt(x.qty)+' '+x.unit).join('\n');try{await navigator.clipboard.writeText(value);alert('Panier copié.')}catch{modal('Panier à copier',host=>{let t=el('textarea',null,host);t.value=value;t.rows=12;return()=>null},()=>{},'Fermer')}});
+   queueBuffetSync(e);
+ }
  function meals(p,e){
-   subnav(p,[['menu','Menu'],['quant','Quantités'],['prep','Préparation']]);
-   if(sub==='quant')quantities(p,e);else if(sub==='prep')privateList(p,e,'menu','Menu et préparation',[['name','Plat ou préparation','text'],['person','Responsable','text'],['detail','Date / heure','text']]);else generic(p,e,'Repas et boissons','Repas et boissons')
+   subnav(p,[['buffet','🍹 Buffet'],['menu','Menu'],['quant','Quantités'],['prep','Préparation']]);
+   if(sub==='buffet')buffetPage(p,e);else if(sub==='quant')quantities(p,e);else if(sub==='prep')privateList(p,e,'menu','Menu et préparation',[['name','Plat ou préparation','text'],['person','Responsable','text'],['detail','Date / heure','text']]);else generic(p,e,'Repas et boissons','Repas et boissons')
  }
  function purchases(p,e){
    subnav(p,[['list','Ma liste'],['orders','Commandes'],['bring','Qui apporte quoi ?'],['rent','Matériel']]);
@@ -2113,7 +2300,7 @@ body.mb-authenticated main.landing #nav .sign span {font-size:44px!important;lin
    else if(sub==='rent')generic(p,e,'Matériel et locations');
    else if(sub==='bring')privateList(p,e,'shopping','Qui apporte quoi ?',[['name','Article','text'],['person','Responsable','text'],['detail','Quantité','text']]);
    else {
-     let a=el('article',null,p,'mbe-shopping-card');el('div','🛒',a,'mbe-header-icon');el('h3','Achats · '+e.name,a);el('p','Une liste dédiée dans Mes listes. Choisis si elle reste privée ou si Romain peut la modifier.',a);
+     let a=el('article',null,p,'mbe-shopping-card');el('div','🛒',a,'mbe-header-icon');el('h3','Achats · '+e.name,a);el('p','Une liste dédiée dans Mes listes. Choisis si elle reste privée ou si Romain peut la modifier.',a);btn(a,'🍹 Composer mon buffet',()=>navigate('Repas','buffet'),'primary');
      let st=el('small','',a);st.setAttribute('role','status');
      let b=el('div',null,a,'actions');
      function launch(mode){return async()=>{try{if(!window.mbEventShoppingList)throw Error('Listes synchronisées indisponibles.');for(let x of b.querySelectorAll('button'))x.disabled=true;st.textContent='Connexion aux listes…';let ok=await window.mbEventShoppingList(e,mode);if(!ok)st.textContent='Aucune liste dédiée : crée-la ci-dessous.'}catch(err){st.textContent=err.message}finally{for(let x of b.querySelectorAll('button'))x.disabled=false}}}
@@ -2139,6 +2326,7 @@ body.mb-authenticated main.landing #nav .sign span {font-size:44px!important;lin
    if(lastEvent!==eventId){lastEvent=eventId;section=sub='';extraOpen=false}
    let root=el('section',null,p,'mbe-page'),e=events.find(x=>x.id===eventId);
    if(!e){listPage(root);return}
+   queueBuffetSync(e);
    let bar=el('div',null,root,'mbe-breadcrumb');btn(bar,'‹ Mes événements',()=>resetPage(null));if(section)el('small',e.name,bar);
    if(writable()===false)el('small','Lecture seule',root,'mbe-note');
    let hero=el('div',null,root,'mbe-event-header mbe-carnet-hero'),info=el('div',null,hero);el('small',icon(e)+' MON ÉVÉNEMENT',info);el('h2',e.name,info);el('p',formatDate(e.date)+' · '+countdown(e.date),info);if(e.place)el('small','📍 '+e.place,info);if(e.theme)el('small','🎀 '+e.theme,info);el('small',services(e).length?'🍽️ '+services(e).map(labelService).join(' et '):'Invitation sans repas',info);if(writable())btn(info,'Modifier les repas',()=>eventEditor(e));let pr=el('progress',null,info);pr.max=prep(e).length||1;pr.value=done(e);el('small',done(e)+' / '+prep(e).length+' préparatifs réalisés',info);el('span',icon(e),hero,'mbe-header-icon');
@@ -2161,4 +2349,24 @@ body.mb-authenticated main.landing #nav .sign span {font-size:44px!important;lin
 @media(max-width:600px){.mb-sms-panel .mb-sms-send button.primary{width:100%;min-height:44px}.mb-sms-panel .mb-sms-message{min-height:220px}.mb-sms-panel .mb-sms-recipient .mbe-row-tools{margin-left:34px}}
 </style>
 
+
+<style>
+.mb-buffet{display:grid;gap:14px;min-width:0;width:100%;box-sizing:border-box}
+.mb-buffet-hero,.mb-buffet-basket{background:linear-gradient(135deg,#fff1f7,#fffdf5);border:1px solid #e8cfd8;border-radius:20px;padding:14px;display:grid;gap:10px}
+.mb-buffet-cat{display:grid;gap:10px;min-width:0}
+.mb-buffet-sign{display:block;background:var(--tone);padding:11px 14px;border:1px solid #0000000c;border-radius:12px;color:#664656!important}
+.mb-buffet-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px}
+.mb-buffet-recipe{display:grid!important;grid-template-columns:1fr;gap:8px;align-content:start;margin:0!important;padding:12px!important;background:#fff!important;border:1px solid #e8dbe2!important;border-radius:15px!important;min-width:0}
+.mb-buffet-recipe[data-selected=true]{border:2px solid #ba7898!important;background:#fff9fc!important}
+.mb-buffet-choice{display:flex!important;align-items:center;gap:9px;margin:0!important;min-width:0;line-height:1.35}
+.mb-buffet-choice input[type=checkbox]{width:23px!important;height:23px!important;flex:none;margin:0!important;accent-color:#b46a8b}
+.mb-buffet-recipeinfo{display:flex;align-items:center;gap:8px;min-width:0}
+.mb-buffet-recipeinfo .food-visual{flex:0 0 64px;width:64px!important;height:64px!important;min-height:0!important;border-radius:12px!important}
+.mb-buffet-recipeinfo .food-visual img{width:100%;height:100%;object-fit:cover}
+.mb-buffet-recipeinfo>div:last-child{display:grid;gap:4px;min-width:0}
+.mb-buffet-ingredient{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#fff;padding:7px 10px;border-radius:9px;border:1px solid #eadfe6}
+.mb-buffet-ingredient>div{display:grid;gap:2px;min-width:0}
+.mb-buffet .actions{display:flex;flex-wrap:wrap;gap:8px}
+@media(max-width:540px){.mb-buffet-grid{grid-template-columns:1fr}.mb-buffet-recipe{padding:10px!important}.mb-buffet-basket .actions button.primary{width:100%;min-height:44px}.mb-buffet-hero .mbe-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.mb-buffet-hero .mbe-stats>div:last-child{grid-column:1/-1}}
+</style>
 </body></html>
