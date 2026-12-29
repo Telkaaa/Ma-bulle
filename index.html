@@ -1729,7 +1729,10 @@ body.mb-authenticated main.landing #nav .sign span {font-size:44px!important;lin
  const countdown=d=>{let n=days(d);return n===null?'Date à préciser':n===0?'Aujourd’hui ♡':n>0?'J − '+n:'Il y a '+(-n)+' j'};
  const rows=(e,k)=>Array.isArray(e?.rows?.[k])?e.rows[k]:[];
  const group=e=>rows(e,'Invités'), count=(g,meal)=>g.filter(x=>x[meal]==='Oui').reduce((s,x)=>s+Math.max(0,+x.adults||0)+Math.max(0,+x.children||0),0);
- const confirmed=e=>group(e).filter(x=>x.midi==='Oui'||x.soir==='Oui').reduce((s,x)=>s+Math.max(0,+x.adults||0)+Math.max(0,+x.children||0),0);
+ const services=e=>['midi','soir'].filter(k=>e.meals?.[k]!==false);
+ const presence=e=>services(e).length?services(e):['presence'];
+ const labelService=k=>({midi:'Midi',soir:'Soir',presence:'Présence'}[k]);
+ const confirmed=e=>group(e).filter(x=>presence(e).some(k=>x[k]==='Oui')).reduce((s,x)=>s+Math.max(0,+x.adults||0)+Math.max(0,+x.children||0),0);
  const budget=e=>rows(e,'Commandes').reduce((s,x)=>s+(+x.amount||0),0)+rows(e,'Budget').reduce((s,x)=>s+(+x.amount||0),0);
  const prep=e=>rows(e,'Préparatifs'), done=e=>prep(e).filter(x=>x.status==='Fait').length;
  const icon=e=>/anniversaire|35 ans/i.test(e.model+' '+e.name)?'🎂':/Noël/.test(e.model)?'🎄':/mariage/i.test(e.model)?'💐':/barbecue|repas/i.test(e.model)?'🍽️':'🎉';
@@ -1769,10 +1772,11 @@ body.mb-authenticated main.landing #nav .sign span {font-size:44px!important;lin
    modal(e?'Modifier l’événement':'Créer un événement',p=>{
      let x=e||prefill, name=field(p,'name','Nom de l’événement','text',x.name||'',null,true);name.placeholder='Ex. : Mes 35 ans ♡';
      let date=field(p,'date','Date','date',x.date||today(),null,true),model=field(p,'model','Type','select',x.model||'Personnalisé',models);
+     let mealBox=el('div',null,p,'mbe-details');el('strong','Repas prévus',mealBox);let midi=field(mealBox,'midi','Repas du midi','checkbox',x.meals?.midi??!!e),soir=field(mealBox,'soir','Repas du soir','checkbox',x.meals?.soir??true);el('small','Décoche les deux pour une invitation sans repas.',mealBox);
      let details=el('details',null,p,'mbe-details');el('summary','Ajouter le lieu, le thème et le budget (facultatif)',details);
      let place=field(details,'place','Lieu','text',x.place),theme=field(details,'theme','Ambiance / thème','text',x.theme),target=field(details,'target','Budget prévu (€)','number',x.target),note=field(details,'note','Notes','textarea',x.note);
      let plan=e?null:field(p,'plan','Créer une checklist adaptée à la date','checkbox',true);if(plan){let sync=()=>{plan.closest('label').hidden=model.value==='Personnalisé'};model.onchange=sync;sync()}
-     return()=>({name:name.value.trim(),date:date.value,model:model.value,place:place.value.trim(),theme:theme.value.trim(),target:target.value,note:note.value.trim(),plan:plan?.checked})
+     return()=>({name:name.value.trim(),date:date.value,model:model.value,place:place.value.trim(),theme:theme.value.trim(),target:target.value,note:note.value.trim(),plan:plan?.checked,meals:{midi:midi.checked,soir:soir.checked}})
    },v=>{
      if(!v.name||!validDate(v.date))throw Error('Renseigne un nom et une date valide.');
      let {plan,...data}=v;
@@ -1846,9 +1850,9 @@ body.mb-authenticated main.landing #nav .sign span {font-size:44px!important;lin
    if(writable()){btn(b,'Modifier',()=>eventEditor(e));btn(b,e.archived?'Réactiver':'Archiver',()=>action(()=>{change(e,x=>x.archived=!x.archived);resetPage(null)}));btn(b,'Dupliquer',()=>action(()=>{let a=clone(events),n=clone(e);n.id=uid();n.name+=' – copie';n.archived=false;n.date='';for(let t of rows(n,'Préparatifs')){t.status='À faire';t.date=''}for(let t of rows(n,'Invités'))t.midi=t.soir='En attente';for(let t of rows(n,'Commandes')){t.status='À commander';t.pickup=t.return=''}a.push(n);commit(a);resetPage(n.id)}));btn(b,'Supprimer',()=>{if(confirm('Supprimer cet événement local ? Une éventuelle copie en ligne n’est pas supprimée.'))action(()=>{commit(events.filter(x=>x.id!==e.id));resetPage(null)})})}
    backupPanel(p,e)
  }
- function baseFields(k,r={}){
+ function baseFields(k,r={},e={}){
    let fs=[['name','Intitulé','text',r.name,null,true]];
-   if(k==='Invités')fs.push(['adults','Adultes','number',r.adults??'1'],['children','Enfants','number',r.children??'0'],['midi','Présence le midi','select',r.midi||'En attente',['En attente','Oui','Non']],['soir','Présence le soir','select',r.soir||'En attente',['En attente','Oui','Non']]);
+   if(k==='Invités')fs.push(['adults','Adultes','number',r.adults??'1'],['children','Enfants','number',r.children??'0'],...presence(e).map(k=>[k,k==='presence'?'Présence':'Présence le '+k,'select',r[k]||'En attente',['En attente','Oui','Non']]));
    else if(k==='Commandes'||k==='Matériel et locations')fs.push(['provider','Fournisseur','text',r.provider],['amount','Prix (€)','number',r.amount],['pickup','À récupérer','text',r.pickup],['return','À restituer','text',r.return],['status','Statut','select',r.status||'À commander',['À commander','Commandé','À récupérer','Récupéré','À restituer','Terminé','À vérifier']]);
    else if(k==='Budget')fs.push(['amount','Montant prévu (€)','number',r.amount],['paid','Montant payé (€)','number',r.paid]);
    else fs.push(['date','Date','date',r.date],['time','Heure','time',r.time],['person','Responsable','text',r.person],['status','Statut','select',r.status||'À faire',['À faire','Fait','À vérifier']]);
@@ -1856,7 +1860,7 @@ body.mb-authenticated main.landing #nav .sign span {font-size:44px!important;lin
  }
  function rowEditor(e,k,i=null){
    let row=i===null?{}:rows(e,k)[i];if(!row)return alert('Élément introuvable.');
-   form(i===null?'Ajouter · '+k:'Modifier · '+k,baseFields(k,row),v=>{
+   form(i===null?'Ajouter · '+k:'Modifier · '+k,baseFields(k,row,e),v=>{
       if(!v.name)throw Error('Indique un intitulé.');
       if(k==='Invités'&&[v.adults,v.children].some(n=>!Number.isInteger(+(n||0))||+(n||0)<0))throw Error('Indique un nombre entier de personnes.');
       if(i!==null&&JSON.stringify(rows(events.find(z=>z.id===e.id),k)[i])!==JSON.stringify(row))throw Error('Cet élément a changé : ferme puis rouvre le formulaire.');
@@ -1866,8 +1870,9 @@ body.mb-authenticated main.landing #nav .sign span {font-size:44px!important;lin
  function removeRow(e,k,i){if(confirm('Supprimer cet élément ?'))action(()=>change(e,x=>x.rows[k].splice(i,1)))}
  function rowCard(p,e,k,r,i){
    let a=el('article',null,p,'mbe-line-card'),inf=el('div',null,a,'mbe-line-info');
+   if(k==='Invités'){let book;try{book=JSON.parse(localStorage.getItem('mabulle-guestbook-v1:'+user())||'{}')}catch{}let norm=x=>String(x||'').trim().toLocaleLowerCase('fr');let people=book?.people||[];let person=people.find(x=>r.contactId&&x.id===r.contactId)||people.find(x=>norm(x.name)===norm(r.name));let av=el(person?.photo?'img':'span',person?.photo?null:r.name.slice(0,2).toUpperCase(),a,'mb-proche-avatar');a.insertBefore(av,inf);if(person?.photo){av.src=person.photo;av.alt='Photo de '+r.name}let statuses=presence(e).map(k=>r[k]||'En attente');av.style.border='3px solid '+(statuses.includes('Oui')?'#75b99a':statuses.every(x=>x==='Non')?'#d97585':'#e6b56c');}
    el('strong',r.name,inf);let meta=[];
-   if(k==='Invités'){meta.push((+r.adults||0)+' adulte(s) · '+(+r.children||0)+' enfant(s)','Midi : '+(r.midi||'En attente')+' · Soir : '+(r.soir||'En attente'))}
+   if(k==='Invités'){meta.push((+r.adults||0)+' adulte(s) · '+(+r.children||0)+' enfant(s)',presence(e).map(k=>labelService(k)+' : '+(r[k]||'En attente')).join(' · '))}
    else if(k==='Budget'){meta.push('Prévu : '+money(r.amount),'Payé : '+money(r.paid))}
    else if(k==='Commandes'||k==='Matériel et locations'){if(r.provider)meta.push(r.provider);if(r.amount)meta.push(money(r.amount));if(r.pickup)meta.push('À récupérer : '+r.pickup);if(r.return)meta.push('À restituer : '+r.return);if(r.status)meta.push(r.status)}
    else {if(r.date)meta.push(formatDate(r.date)+(r.time?' · '+r.time:''));if(r.person)meta.push('👤 '+r.person);if(r.status)meta.push(r.status)}
@@ -1904,7 +1909,7 @@ body.mb-authenticated main.landing #nav .sign span {font-size:44px!important;lin
    footer.style.cssText='position:sticky;bottom:calc(12px + env(safe-area-inset-bottom, 0px));z-index:20;background:#fff0f6;border:1px solid #e8b8d0;border-radius:14px;padding:10px;box-shadow:0 3px 14px #8a365522;margin-top:12px';
    const tally=el('strong','',footer);tally.setAttribute('aria-live','polite');
    const controls=el('div',null,footer,'actions');controls.style.cssText='display:flex;flex-wrap:wrap;gap:8px;margin-top:8px';
-   let add=btn(controls,'✓ Valider mes invités',()=>action(()=>{if(!chosen.size)return;change(e,x=>{let a=x.rows['Invités']||=[];for(let r of book.people.filter(r=>chosen.has(r.id)))if(!a.some(v=>norm(v.name)===norm(r.name)))a.push({name:r.name,adults:r.adults,children:r.children,midi:'En attente',soir:'En attente'})})}),'primary');
+   let add=btn(controls,'✓ Valider mes invités',()=>action(()=>{if(!chosen.size)return;change(e,x=>{let a=x.rows['Invités']||=[];for(let r of book.people.filter(r=>chosen.has(r.id)))if(!a.some(v=>norm(v.name)===norm(r.name)))a.push({contactId:r.id,name:r.name,adults:r.adults,children:r.children,...Object.fromEntries(presence(e).map(k=>[k,'En attente']))})})}),'primary');
    add.style.cssText='background:#a62d65;color:white;min-height:44px;flex:1 1 180px';
    let cancel=btn(controls,'Annuler',()=>{chosen.clear();for(let c of box.querySelectorAll('input[type=checkbox]'))if(!c.disabled)c.checked=false;update()});
    function update(){let rs=book.people.filter(r=>chosen.has(r.id));tally.textContent=rs.length+' foyer(s) · '+rs.reduce((n,r)=>n+(+r.adults||0),0)+' adulte(s) · '+rs.reduce((n,r)=>n+(+r.children||0),0)+' enfant(s)';add.disabled=!rs.length;cancel.disabled=!rs.length;footer.style.position=rs.length?'fixed':'sticky';footer.style.left=rs.length?'max(12px, calc((100% - 620px)/2))':'';footer.style.right=rs.length?'max(12px, calc((100% - 620px)/2))':'';footer.style.zIndex=rs.length?'90':'20';box.style.paddingBottom=rs.length?'110px':'12px'}
@@ -1923,13 +1928,13 @@ body.mb-authenticated main.landing #nav .sign span {font-size:44px!important;lin
  function guests(p,e){
    subnav(p,[['guests','Mes invités'],['sms','Invitations SMS']]);
    if(sub==='sms'){invitations(p,e);return}
-   let g=el('div',null,p,'mbe-stats');for(let [n,t] of [[count(group(e),'midi'),'Midi confirmés'],[count(group(e),'soir'),'Soir confirmés'],[group(e).filter(r=>r.midi==='En attente'||r.soir==='En attente').length,'Fiches à vérifier']]){let a=el('div',null,g);el('strong',String(n),a);el('small',t,a)}
+   let g=el('div',null,p,'mbe-stats');for(let [n,t] of [...presence(e).map(k=>[count(group(e),k),labelService(k)+' · confirmés']),[group(e).filter(r=>presence(e).some(k=>!r[k]||r[k]==='En attente')).length,'En attente']]){let a=el('div',null,g);el('strong',String(n),a);el('small',t,a)}
    guestBook(p,e);
    generic(p,e,'Invités','Mes invités')
  }
  function invitations(p,e){
    let {data,d}=carnet(e),contacts=data.contacts,selected=new Set();
-   let msg=el('textarea',null,p);msg.rows=5;msg.value=d.message||('Coucou ! 🎉\nJe t’invite à '+e.name+' !\n📅 '+formatDate(e.date)+(e.place?'\n📍 '+e.place:'')+'\nMerci de me confirmer ta présence. À bientôt ♡');msg.disabled=!writable();
+   let msg=el('textarea',null,p);msg.rows=5;msg.value=d.message||('Coucou ! 🎉\nJe t’invite à '+e.name+' !\n📅 '+formatDate(e.date)+(e.place?'\n📍 '+e.place:'')+(services(e).length?'\n🍽️ '+services(e).map(labelService).join(' et '):'')+'\nMerci de me confirmer ta présence. À bientôt ♡');msg.disabled=!writable();
    if(writable())btn(p,'Enregistrer le message',()=>action(()=>changeCarnet(e,z=>z.message=msg.value)),'primary');
    let actions=el('div',null,p,'actions');
    btn(actions,'Copier',async()=>{try{await navigator.clipboard.writeText(msg.value);alert('Message copié.')}catch{msg.select();alert('Sélectionne et copie le message.')}});
@@ -1946,7 +1951,7 @@ body.mb-authenticated main.landing #nav .sign span {font-size:44px!important;lin
    el('small','Le carnet de contacts reste privé. Les SMS s’ouvrent dans ton application de messagerie : rien n’est envoyé automatiquement.',p)
  }
  function quantities(p,e){
-   let mode=field(p,'m','Service','select','soir',[['midi','Midi'],['soir','Soir']]),kind=field(p,'k','Type de repas','select','meal',[['meal','Repas complet'],['buffet','Apéritif dînatoire']]),out=el('div',null,p,'mbe-quantity-list');
+   if(!services(e).length){empty(p,'Aucun repas prévu pour cet événement.');return}let mode=field(p,'m','Service','select',services(e).at(-1),services(e).map(k=>[k,labelService(k)])),kind=field(p,'k','Type de repas','select','meal',[['meal','Repas complet'],['buffet','Apéritif dînatoire']]),out=el('div',null,p,'mbe-quantity-list');
    function draw(){out.replaceChildren();let g=group(e).filter(x=>x[mode.value]==='Oui'),a=g.reduce((s,x)=>s+Math.max(0,+x.adults||0),0),c=g.reduce((s,x)=>s+Math.max(0,+x.children||0),0),n=a+c*.6;
      el('h3',a+' adultes · '+c+' enfants confirmés',out);if(!a&&!c){empty(out,'Renseigne les réponses dans Mes invités pour calculer les quantités.');return}
      const items=kind.value==='meal'?[['Bouchées apéritif',5,'pièces'],['Viande ou poisson',150,'g'],['Accompagnement',180,'g'],['Dessert',1,'parts'],['Eau',.75,'L']]:[['Bouchées salées',12,'pièces'],['Bouchées sucrées',3,'pièces'],['Eau',.75,'L']];
@@ -2000,7 +2005,7 @@ body.mb-authenticated main.landing #nav .sign span {font-size:44px!important;lin
    if(!e){listPage(root);return}
    let bar=el('div',null,root,'mbe-breadcrumb');btn(bar,'‹ Mes événements',()=>resetPage(null));if(section)el('small',e.name,bar);
    if(writable()===false)el('small','Lecture seule',root,'mbe-note');
-   let hero=el('div',null,root,'mbe-event-header mbe-carnet-hero'),info=el('div',null,hero);el('small',icon(e)+' MON ÉVÉNEMENT',info);el('h2',e.name,info);el('p',formatDate(e.date)+' · '+countdown(e.date),info);if(e.place)el('small','📍 '+e.place,info);if(e.theme)el('small','🎀 '+e.theme,info);let pr=el('progress',null,info);pr.max=prep(e).length||1;pr.value=done(e);el('small',done(e)+' / '+prep(e).length+' préparatifs réalisés',info);el('span',icon(e),hero,'mbe-header-icon');
+   let hero=el('div',null,root,'mbe-event-header mbe-carnet-hero'),info=el('div',null,hero);el('small',icon(e)+' MON ÉVÉNEMENT',info);el('h2',e.name,info);el('p',formatDate(e.date)+' · '+countdown(e.date),info);if(e.place)el('small','📍 '+e.place,info);if(e.theme)el('small','🎀 '+e.theme,info);el('small',services(e).length?'🍽️ '+services(e).map(labelService).join(' et '):'Invitation sans repas',info);if(writable())btn(info,'Modifier les repas',()=>eventEditor(e));let pr=el('progress',null,info);pr.max=prep(e).length||1;pr.value=done(e);el('small',done(e)+' / '+prep(e).length+' préparatifs réalisés',info);el('span',icon(e),hero,'mbe-header-icon');
    let nav=el('nav',null,root,'mbe-carnet-tabs');nav.setAttribute('aria-label','Rubriques de l’événement');for(let [k,t] of [['','🌸 Aperçu'],['Invités','💌 Invités'],['Repas','🍰 Repas'],['Décoration','🎈 Décoration'],['Achats','🛒 Achats'],['Budget','💰 Budget'],['Préparatifs','✅ Préparatifs']]){let b=btn(nav,t,()=>navigate(k));b.setAttribute('aria-pressed',String(section===k))}
    let panel=el('div',null,root,'mbe-carnet-panel');if(section)renderSection(panel,e);else overview(panel,e)
  };
