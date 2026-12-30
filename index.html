@@ -1182,12 +1182,12 @@ function accountGreeting(){let p=$('account-greeting');if(!p){p=el('div',null,$(
 let admState={user:null,row:null,busy:false,error:''},admMode='personal',admFilter='Tous';
 async function admAction(mode,change){if(admState.busy)return;admState.busy=true;try{let {c,u,id}=await commonContext(),path='/rest/v1/ma_bulle_administratif?foyer_id=eq.'+id;let row=(await c.call(path+'&select=donnees,version'))[0];if(c.user()!==u)throw Error('Compte modifié');if(mode==='init'){if(row)throw Error('Espace déjà initialisé. Actualise.');await c.call('/rest/v1/ma_bulle_administratif','POST',{foyer_id:id,donnees:{items:[]},version:1});}else if(mode==='edit'){if(!row||admState.user!==u||row.version!==admState.row?.version)throw Error('Données modifiées ailleurs. Actualise.');let d=JSON.parse(JSON.stringify(row.donnees));change(d);localStorage.setItem('mabulle-administratif-secours-'+u,JSON.stringify(row.donnees));await c.call(path+'&version=eq.'+row.version,'PATCH',{donnees:d,version:Number(row.version)+1,updated_at:new Date().toISOString()});let check=(await c.call(path+'&select=donnees,version'))[0];if(!check||houseCanonical(check.donnees)!==houseCanonical(d))throw Error('Modification non confirmée. Actualise.');}let result=mode==='load'?row:(await c.call(path+'&select=donnees,version'))[0];if(c.user()!==u)throw Error('Compte modifié');if(result&&!Array.isArray(result.donnees?.items))throw Error('Données invalides');admState.user=u;admState.row=result||null;admState.error='';}catch(e){admState.error=e.message;}finally{admState.busy=false;if(active==='Administratif')render();}}
 
-function mbContactForm(v,save,remove,back){
+function mbContactForm(v,save,remove,back,extraFields=[]){
  let m=$('modal');m.replaceChildren();el('h2','📇 Fiche contact',m);let f=el('form',null,m),inputs={};
- for(let [k,l,t] of [['organisme','Organisme / Entreprise','text'],['contact','Contact','text'],['telephone','Numéro de téléphone','tel'],['email','Adresse mail','email'],['horaires','Horaires (facultatif)','text'],['notes','Notes','textarea']]){let lab=el('label',l,f),i=el(t==='textarea'?'textarea':'input',null,lab);if(t!=='textarea')i.type=t;i.value=v?.[k]||'';i.required=k==='organisme';inputs[k]=i;}
+ for(let [k,l,t] of [['organisme','Organisme / Entreprise','text'],['contact','Contact','text'],['telephone','Numéro de téléphone','tel'],['email','Adresse mail','email'],['horaires','Horaires (facultatif)','text'],...extraFields,['notes','Notes','textarea']]){let lab=el('label',l,f),i=el(t==='textarea'?'textarea':'input',null,lab);if(t!=='textarea')i.type=t;i.value=v?.[k]||'';i.required=k==='organisme';inputs[k]=i;}
  let files=[...(v?.pieces||[])],area=el('div',null,f);el('h3','Pièces jointes',f);let list=el('div',null,f);function draw(){list.replaceChildren();for(let x of files){let row=el('div',null,list,'actions');el('span',x.nom,row);btn(row,'Ouvrir',()=>{let a=document.createElement('a');a.href=x.data;a.download=x.nom;a.click()});btn(row,'Retirer',()=>{files=files.filter(y=>y!==x);draw()})}}draw();let inp=el('input',null,f);inp.type='file';inp.multiple=true;inp.accept='image/*,application/pdf';el('small','Photos et PDF · 1 Mo par fichier, 2 Mo au total par fiche. Les pièces restent sur cet appareil.',f);let busy=false;inp.onchange=async()=>{busy=true;try{for(let file of inp.files){if(!/^(image\/(jpeg|png|webp|gif|heic|heif)|application\/pdf)$/.test(file.type)||file.size>1048576||files.reduce((n,x)=>n+x.size,0)+file.size>2097152){alert('Fichier non accepté ou trop volumineux : '+file.name);continue}let data=await new Promise((ok,no)=>{let r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(file)});files.push({nom:file.name,size:file.size,data});}draw()}catch(e){alert('Lecture impossible')}finally{busy=false;inp.value=''}};
  let b=el('button','Enregistrer',f,'primary');b.type='submit';btn(f,'Annuler',()=>{m.close();if(back)back()});f.onsubmit=async e=>{e.preventDefault();if(busy)return;b.disabled=true;try{await save({...v,...Object.fromEntries(Object.entries(inputs).map(([k,i])=>[k,i.value.trim()])),id:v?.id||uid(),pieces:files});m.close();if(back)back();else render()}catch(e){alert('Enregistrement impossible : '+e.message)}finally{b.disabled=false}};m.showModal();}
-function mbContactCard(p,v,edit,remove){let a=el('article',null,p);el('h3',v.organisme||'Contact',a);if(v.contact)el('p',v.contact,a);let row=el('div',null,a,'actions');if(v.telephone){let l=el('a','📞 '+v.telephone,row);l.href='tel:'+v.telephone.replace(/[^+0-9]/g,'')}if(v.email){let l=el('a','✉ '+v.email,row);l.href='mailto:'+encodeURIComponent(v.email)}btn(row,'Ouvrir / modifier',edit);if(remove)btn(row,'Supprimer',remove);}
+function mbContactCard(p,v,edit,remove){let a=el('article',null,p);el('h3',v.organisme||'Contact',a);if(v.contact)el('p',v.contact,a);let row=el('div',null,a,'actions');if(v.telephone){let l=el('a','📞 '+v.telephone,row);l.href='tel:'+v.telephone.replace(/[^+0-9]/g,'')}if(v.email){let l=el('a','✉ '+v.email,row);l.href='mailto:'+encodeURIComponent(v.email)}btn(row,'Ouvrir / modifier',edit);if(remove)btn(row,'Supprimer',remove);return a;}
 function mbContactDirectory(p,module){let u=window.maBulleAgendaCloud?.user();if(!u)return;let key='mb-contacts-local-v1-'+u+'-'+module;let box=el('details',null,p);el('summary','📇 Mes contacts',box);el('small','Annuaire personnel sur cet appareil, non synchronisé. Ne pas déposer de documents sensibles.',box);let q=el('input',null,box);q.placeholder='Rechercher un contact';let list=el('div',null,box);function draw(){list.replaceChildren();let rows=read(key,[]);for(let v of rows.filter(x=>((x.organisme||'')+' '+(x.contact||'')).toLowerCase().includes(q.value.toLowerCase())))mbContactCard(list,v,()=>edit(v),()=>{if(confirm('Supprimer ce contact ?')){localStorage.setItem(key,JSON.stringify(read(key,[]).filter(x=>x.id!==v.id)));draw()}})}function edit(v){mbContactForm(v,x=>{let rows=read(key,[]);localStorage.setItem(key,JSON.stringify(v?rows.map(y=>y.id===v.id?x:y):[...rows,x]))},null,draw)}btn(box,'+ Ajouter un contact',()=>edit(null),'primary');q.oninput=draw;draw();}
 
 const mbAdmCatalogue=[["Impôts", "Mars à juin", ["Préparer les justificatifs fiscaux", "Déclarer les revenus", "Vérifier l’avis d’imposition", "Vérifier les échéances fiscales"]], ["École", "Mai à septembre", ["Réinscription scolaire", "Inscription cantine", "Inscription périscolaire", "Inscription centre de loisirs", "Préparer les documents de rentrée", "Vérifier assurance scolaire", "Actualiser quotient familial", "Inscription activités sportives"]], ["Assurances", "Annuellement", ["Comparer assurance habitation", "Comparer assurance automobile", "Vérifier garanties mutuelle", "Vérifier responsabilité civile", "Vérifier protection juridique"]], ["Énergie", "Annuellement", ["Comparer contrat électricité", "Comparer contrat gaz", "Vérifier facture annuelle eau", "Comparer abonnement internet", "Comparer forfaits mobiles"]], ["Identité", "Selon expiration", ["Renouveler carte identité", "Renouveler passeport", "Vérifier permis de conduire", "Vérifier pièces identité avant voyage"]], ["Famille", "Selon situation", ["Vérifier droits CAF", "Déclaration trimestrielle CAF si concerné", "Actualiser situation CAF", "Vérifier aides vacances", "Vérifier attestations scolaires"]], ["Administrations", "Annuellement ou selon besoin", ["Télécharger attestation droits Ameli", "Vérifier remboursements santé", "Vérifier relevé carrière", "Actualiser coordonnées organismes", "Classer courriers administratifs", "Vérifier contrats et abonnements", "Préparer dossiers de renouvellement", "Vérifier échéances carte grise", "Classer justificatifs annuels", "Vérifier prélèvements récurrents", "Faire le point sur dossiers en attente"]]];
@@ -1313,7 +1313,7 @@ if(htab==='Accueil'){mhOverviewNew(shell);return}
 btn(shell,'← Retour au carnet',()=>{htab='Accueil';render()});el('h3',htab,shell);p=shell;if(htab==='Historique'){hlist(p,'notes',[['person','Personne','select',hp[0],hp],['name','Rubrique','text'],['detail','Information','textarea']],r=>true);return}
 if(htab==='Traitements'){mhTreatmentPanel(p,true);return}
 if(healthExtra(p))return;let person=hp.includes(htab)?htab:'';if(person||htab==='Rendez-vous'||htab==='Accueil'){let rows=health.records.filter(r=>(!person||r.person===person)&&(mhPerson==='Tous'||r.person===mhPerson));let latest={};for(let r of rows.filter(r=>r.status==='Effectué').sort((a,b)=>a.date.localeCompare(b.date)))latest[r.person+'|'+r.specialty]=r;let follow=Object.values(latest).filter(r=>r.end);if(htab==='Accueil'){healthOverview(p);el('p',follow.filter(r=>r.end<day()).length+' suivis à vérifier • '+rows.filter(r=>r.status!=='Effectué').length+' rendez-vous à prévoir',p);rows=follow}else{btn(p,'+ Consultation / rendez-vous',()=>editRecord(null,mhPerson==='Tous'?person:mhPerson));}let filter=el('input',null,p);filter.placeholder='Rechercher un praticien, une spécialité…';let list=el('div',null,p);function draw(){list.replaceChildren();for(let r of [...rows].sort((a,b)=>b.date.localeCompare(a.date)).filter(r=>JSON.stringify(r).toLowerCase().includes(filter.value.toLowerCase()))){let a=el('article',null,list);el('strong',r.person+' • '+r.specialty+' • '+r.name,a);el('small',r.date+' · '+r.status+(r.end?' · Suivi : '+r.end+(r.end<day()?' (à vérifier)':''):''),a);el('p',r.detail,a);btn(a,'Modifier',()=>editRecord(r,person));btn(a,'Supprimer',async()=>{if(confirm('Supprimer cette ligne ?')){health.records=health.records.filter(x=>x!==r);await hsave();render()}})}}filter.oninput=draw;draw();if(person){el('h3','Renseignements / allergies / opérations',p);hlist(p,'notes',[['person','Personne','select',person,hp],['name','Rubrique','text'],['detail','Information','textarea']],r=>r.person===person,{person})}return}
-if(htab==='Praticiens'){let edit=r=>mbContactForm({...r,organisme:r?.organisme||r?.name||'',notes:r?.notes||[r?.specialty,r?.city,r?.doctolib,r?.site].filter(Boolean).join(' · ')},async x=>{if(r)Object.assign(r,x);else health.practitioners.push(x);await hsave()});btn(p,'+ Ajouter un contact',()=>edit(null),'primary');for(let r of health.practitioners)mbContactCard(p,{...r,organisme:r.organisme||r.name},()=>edit(r),async()=>{if(confirm('Supprimer ce contact ?')){health.practitioners=health.practitioners.filter(x=>x!==r);await hsave();render()}})}else if(htab==='Antécédents')hlist(p,'family',[['name','Personne','text'],['detail','Antécédent','textarea'],['relation','Lien familial','text'],['branch','Branche','text']]);else if(htab==='Accès santé'){el('p','Enregistrez uniquement des liens, jamais vos identifiants ni mots de passe.',p);hlist(p,'other',[['name','Site','text'],['detail','Adresse du site','text']],r=>r.group===htab,{group:htab})}else hlist(p,'other',[['person','Personne','select',hp[0],hp],['name','Intitulé','text'],['date','Date','date'],['end','Échéance','date'],['detail','Informations / montant / résultat','textarea']],r=>r.group===htab,{group:htab});}
+if(htab==='Praticiens'){btn(p,'+ Ajouter un contact',()=>mhPractitionerEdit(null),'primary');for(let r of health.practitioners)mhPractitionerCard(p,r,()=>mhPractitionerEdit(r),async()=>{if(confirm('Supprimer ce contact ?')){health.practitioners=health.practitioners.filter(x=>x!==r);await hsave();render()}})}else if(htab==='Antécédents')hlist(p,'family',[['name','Personne','text'],['detail','Antécédent','textarea'],['relation','Lien familial','text'],['branch','Branche','text']]);else if(htab==='Accès santé'){el('p','Enregistrez uniquement des liens, jamais vos identifiants ni mots de passe.',p);hlist(p,'other',[['name','Site','text'],['detail','Adresse du site','text']],r=>r.group===htab,{group:htab})}else hlist(p,'other',[['person','Personne','select',hp[0],hp],['name','Intitulé','text'],['date','Date','date'],['end','Échéance','date'],['detail','Informations / montant / résultat','textarea']],r=>r.group===htab,{group:htab});}
 
 const mhNorm=v=>String(v||'').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 function mhAvatar(parent,name,large=false){
@@ -1421,7 +1421,92 @@ function mhSavePrivate(){
   let task=hqueue.catch(()=>{}).then(async()=>{let iv=crypto.getRandomValues(new Uint8Array(12)),ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,enc.encode(snapshot));localStorage.setItem(hk,JSON.stringify({salt:b64(salt),iv:b64(iv),data:b64(ct)}))});
   hqueue=task.catch(()=>{});return task
 }
-function mhQuickEdit(r=null,person='',follow=null){
+// Les liens de réservation restent dans le carnet de santé privé.
+function mhSafeBookingUrl(value){
+ const raw=String(value||'').trim();if(!raw)return '';
+ try{const u=new URL(raw);return ['https:','http:'].includes(u.protocol)&&u.hostname&&!u.username&&!u.password?u.href:''}catch{return ''}
+}
+function mhPractitionerUrl(p){
+ if(!p)return '';
+ if(Object.prototype.hasOwnProperty.call(p,'bookingUrl'))return mhSafeBookingUrl(p.bookingUrl);
+ return mhSafeBookingUrl(p.doctolib)||mhSafeBookingUrl(p.site)
+}
+function mhPractitionerTitle(p){return [p.organisme||p.name||p.contact||'Praticien',p.contact&&mhNorm(p.contact)!==mhNorm(p.organisme||p.name)?p.contact:'',p.specialty||''].filter(Boolean).join(' · ')}
+function mhPractitionerFor(r,people=health?.practitioners||[]){
+ if(!r)return null;
+ if(r.practitionerId){
+   const matches=people.filter(p=>String(p.id||'')===String(r.practitionerId));
+   return matches.length===1?matches[0]:null
+ }
+ // Les médicaments ne sont pas des noms de praticiens. Ne jamais choisir
+ // automatiquement un spécialiste uniquement à partir de sa spécialité.
+ if(r.group==='Traitements'||!mhNorm(r.name))return null;
+ const matches=people.filter(p=>[p.organisme,p.name,p.contact].some(v=>mhNorm(v)&&mhNorm(v)===mhNorm(r.name)));
+ return matches.length===1?matches[0]:null
+}
+function mhBookingData(r,people=health?.practitioners||[]){
+ const practitioner=mhPractitionerFor(r,people);
+ const url=mhSafeBookingUrl(r?.bookingUrl)||mhPractitionerUrl(practitioner);
+ const tel=String(practitioner?.telephone||practitioner?.phone||'').replace(/[^+0-9]/g,'');
+ return {url,tel:/^\+?\d{3,15}$/.test(tel)?tel:'',practitioner}
+}
+function mhBookingLink(parent,url,label,css='mh-booking-action'){
+ const safe=mhSafeBookingUrl(url);if(!safe)return null;
+ const a=el('a',label,parent,css);a.href=safe;a.target='_blank';a.rel='noopener noreferrer';a.referrerPolicy='no-referrer';a.setAttribute('aria-label','Ouvrir le lien de prise de rendez-vous dans un nouvel onglet');return a
+}
+function mhBookingRow(parent,r,title,sub,source,edit){
+ const row=el('div',null,parent,'mh-booking-row');
+ mhCardRow(row,r.person||'Personne à préciser',title,sub,source,()=>edit(false));
+ const b=mhBookingData(r);
+ if(b.url){mhBookingLink(row,b.url,'Prendre RDV ↗');return}
+ if(b.tel){const a=el('a','Appeler',row,'mh-booking-action');a.href='tel:'+b.tel;a.setAttribute('aria-label','Appeler le praticien');return}
+ btn(row,'＋ Lien',()=>edit(true),'mh-booking-action mh-booking-missing')
+}
+function mhBookingFields(parent,record,inputs,treatment=false,openBooking=false){
+ const people=health.practitioners||[];
+ // Les anciennes fiches sans identifiant deviennent associables au prochain
+ // enregistrement du carnet, sans supprimer ni remplacer leurs informations.
+ for(const p of people)if(!p.id)p.id=uid();
+ const box=el('details',null,parent,'mh-booking-fields');el('summary',treatment?'Praticien pour le renouvellement':'Praticien et prise de rendez-vous',box);
+ const old=mhPractitionerFor(record,people);
+ box.open=!!(openBooking||record?.bookingUrl||record?.practitionerId||old);
+ const chosen=el('select',null,el('label','Praticien enregistré (facultatif)',box));
+ el('option','Choisir dans Mes spécialistes',chosen).value='';
+ for(let p of people){
+   if(people.filter(x=>x.id===p.id).length!==1)continue;
+   el('option',mhPractitionerTitle(p),chosen).value=String(p.id)
+ }
+ // Une association supprimée reste visible au lieu de changer de spécialiste.
+ if(record?.practitionerId&&!people.some(p=>String(p.id)===String(record.practitionerId)))el('option','Praticien non retrouvé',chosen).value=String(record.practitionerId);
+ chosen.value=record?.practitionerId||old?.id||'';inputs.practitionerId=chosen;
+ const url=el('input',null,el('label','Lien de réservation (facultatif)',box));url.type='url';url.placeholder='https://…';url.value=record?.bookingUrl||'';inputs.bookingUrl=url;
+ el('small','Renseigne le lien du spécialiste si aucun lien n’est enregistré, ou pour utiliser un lien différent.',box);
+ const preview=el('div',null,box,'mh-booking-preview');
+ function refresh(){
+   preview.replaceChildren();let v=mhBookingData({practitionerId:chosen.value,bookingUrl:url.value},people);
+   if(v.url)mhBookingLink(preview,v.url,'Ouvrir le lien ↗','mh-booking-action');
+   else if(v.tel){let a=el('a','Appeler le praticien',preview,'mh-booking-action');a.href='tel:'+v.tel}
+ }
+ chosen.onchange=url.oninput=refresh;refresh()
+}
+function mhPractitionerCard(p,r,edit,remove){
+ const card=mbContactCard(p,{...r,organisme:r.organisme||r.name},edit,remove);
+ const url=mhPractitionerUrl(r);if(url)mhBookingLink(card.querySelector('.actions')||card,url,'Prendre RDV ↗');
+}
+function mhPractitionerEdit(r){
+ const origin=health,owner=window.maBulleAgendaCloud?.user();
+ const initial={...r,organisme:r?.organisme||r?.name||'',notes:r?.notes||[r?.specialty,r?.city,r?.doctolib,r?.site].filter(Boolean).join(' · '),bookingUrl:mhPractitionerUrl(r)};
+ mbContactForm(initial,async x=>{
+   if(health!==origin||window.maBulleAgendaCloud?.user()!==owner)throw Error('Carnet changé');
+   if(x.bookingUrl&&!mhSafeBookingUrl(x.bookingUrl))throw Error('Lien de réservation invalide (http:// ou https://)');
+   x.bookingUrl=mhSafeBookingUrl(x.bookingUrl);
+   let before=r?{...r}:null;
+   if(r)Object.assign(r,x);else origin.practitioners.push(x);
+   try{await mhSavePrivate()}catch(e){if(r){for(let k of Object.keys(r))delete r[k];Object.assign(r,before)}else origin.practitioners=origin.practitioners.filter(p=>p!==x);throw e}
+ },null,null,[['specialty','Spécialité','text'],['bookingUrl','Lien direct de prise de rendez-vous','url']])
+}
+
+function mhQuickEdit(r=null,person='',follow=null,openBooking=false){
   let m=$('modal');if(m.open)m.close();m.replaceChildren();let origin=health,owner=window.maBulleAgendaCloud?.user();
   el('h2',r?'Modifier mon suivi':'Ajouter un suivi santé',m);let f=el('form',null,m),inputs={};
   function field(k,label,type,value,opts){
@@ -1440,6 +1525,7 @@ function mhQuickEdit(r=null,person='',follow=null){
     let wrap=el('label',label,more),i=el(type==='textarea'?'textarea':'input',null,wrap);if(type!=='textarea')i.type=type;i.value=val;inputs[k]=i;
   }
   if(r?.name||r?.end||r?.detail||follow?.name)more.open=true;
+  mhBookingFields(f,r||follow,inputs,false,openBooking);
   let agendaOption=el('label',null,f,'mh-agenda-opt'),cb=el('input',null,agendaOption);cb.type='checkbox';el('span','Ajouter / actualiser aussi mon agenda privé',agendaOption);
   el('small','Seuls le prénom, la date, l’heure et le titre neutre « Rendez-vous privé » seront transmis. Le spécialiste et les notes restent dans le carnet.',agendaOption);
   let info=el('small','',f);info.setAttribute('role','status');
@@ -1451,6 +1537,7 @@ function mhQuickEdit(r=null,person='',follow=null){
     if(health!==origin||window.maBulleAgendaCloud?.user()!==owner){info.textContent='Compte ou carnet changé : rouvre le formulaire.';return}
     let v=Object.fromEntries(Object.entries(inputs).map(([k,i])=>[k,i.value.trim()]));
     if(!v.specialty||!v.person){info.textContent='Indique la personne et le spécialiste.';return}
+    if(v.bookingUrl&&!mhSafeBookingUrl(v.bookingUrl)){info.textContent='Utilise un lien de réservation commençant par http:// ou https://.';return}v.bookingUrl=mhSafeBookingUrl(v.bookingUrl);
     if(v.status!=='À prévoir'&&!v.date){info.textContent='Indique une date.';return}
     if(!v.date)v.time='';
     let target=r||{id:uid()},before=r?{...r}:null;
@@ -1678,7 +1765,7 @@ function mhTreatmentDescription(r,state){
   const labels={current:'Période en cours',planned:'À partir du '+fmt(r.date),verify:'Dates à vérifier',history:'Période terminée'};
   return [r.dose,r.schedule,labels[state],r.end?'Fin prévue : '+fmt(r.end):'',state!=='history'?mhStockText(r):'',(r.treatmentAgendaEnabled||r.treatmentAgendaRef)&&!r.treatmentAgendaSynced?'📅 Agenda à vérifier':r.treatmentAgendaEnabled?'📅 Agenda privé':''].filter(Boolean).join(' · ')
 }
-function mhTreatmentEdit(r=null){
+function mhTreatmentEdit(r=null,openBooking=false){
   let m=$('modal');if(m.open)m.close();m.replaceChildren();let origin=health,owner=window.maBulleAgendaCloud?.user();
   el('h2',r?'Modifier le traitement':'Ajouter un traitement',m);let f=el('form',null,m),inputs={};
   function field(k,label,type,value,opts){
@@ -1695,6 +1782,7 @@ function mhTreatmentEdit(r=null){
   field('date','Début de la période','date',r?r.date||'':day());
   field('end','Fin prévue (facultative)','date',r?.end||'');
   field('detail','Notes privées','textarea',r?.detail||'');
+  mhBookingFields(f,r,inputs,true,openBooking);
   const stockForm=mhStockFields(f,r,inputs),agendaForm=mhTreatmentAgendaFields(f,r,inputs);
   let status=el('small','',f);status.setAttribute('role','status');
   let actions=el('div',null,f,'actions'),save=el('button','Enregistrer',actions,'primary');save.type='submit';let cancel=btn(actions,'Annuler',()=>m.close());
@@ -1715,6 +1803,7 @@ function mhTreatmentEdit(r=null){
     if(!same()){status.textContent='Le carnet a changé. Rouvre le formulaire.';return}
     const data={...Object.fromEntries(Object.entries(inputs).map(([k,i])=>[k,i.value.trim()])),...stockForm.read(),...agendaForm.read()};
     if(!data.name||!data.person){status.textContent='Indique la personne et le nom du traitement.';return}
+    if(data.bookingUrl&&!mhSafeBookingUrl(data.bookingUrl)){status.textContent='Utilise un lien de réservation commençant par http:// ou https://.';return}data.bookingUrl=mhSafeBookingUrl(data.bookingUrl);
     if(data.date&&data.end&&data.end<data.date){status.textContent='La date de fin doit suivre la date de début.';return}
     if(data.stockEnabled&&mhStockProjection(data).state==='incomplete'){status.textContent='Vérifie le stock réel, la date de comptage, les jours choisis et la quantité prescrite.';return}
     if(data.treatmentAgendaEnabled&&!mhTreatmentAgendaSchedule(data).days.length){status.textContent='Choisis les jours d’affichage dans l’agenda ou active le suivi du stock.';return}
@@ -1768,9 +1857,9 @@ function mhOverviewNew(shell){
     }},
     {key:'todo',icon:'📞',label:'RDV à prendre',count:pendingCount,draw:todo=>{
       if(!pendingCount)el('p','Aucun rendez-vous à prendre.',todo,'mh-empty');
-      for(let r of pending)mhCardRow(todo,r.person,r.specialty||r.name||'Spécialiste',r.status==='Planifié'?'Date à vérifier':'À planifier','',()=>mhQuickEdit(r));
-      for(let r of follow)mhCardRow(todo,r.person,r.specialty||r.name||'Suivi','Suivi prévu le '+fmt(r.end),'',()=>mhQuickEdit(null,r.person,r));
-      for(let {r,p} of stockDue)mhCardRow(todo,r.person,'Renouvellement · '+r.name,'Prendre rendez-vous · '+(p.last?'stock estimé jusqu’au '+fmt(p.last):'stock à vérifier'),'',()=>mhTreatmentEdit(r))
+      for(let r of pending)mhBookingRow(todo,r,r.specialty||r.name||'Spécialiste',r.status==='Planifié'?'Date à vérifier':'À planifier','',open=>mhQuickEdit(r,'',null,open));
+      for(let r of follow)mhBookingRow(todo,r,r.specialty||r.name||'Suivi','Suivi prévu le '+fmt(r.end),'',open=>mhQuickEdit(null,r.person,r,open));
+      for(let {r,p} of stockDue)mhBookingRow(todo,r,'Renouvellement · '+r.name,'Prendre rendez-vous · '+(p.last?'stock estimé jusqu’au '+fmt(p.last):'stock à vérifier'),'',open=>mhTreatmentEdit(r,open))
     }},
     {key:'treatment',icon:'💊',label:'Traitements',count:treatmentCount,draw:pane=>mhTreatmentPanel(pane,false,true)}
   ]);
@@ -3566,6 +3655,17 @@ body.mb-authenticated main.landing #nav .sign span {font-size:44px!important;lin
 .mh-history-head h3{margin:0!important;color:#764760;font-size:15px!important}.mh-history-count{color:#816776;background:#f2e7ec;border-radius:7px;padding:3px 7px;font-size:12px}
 .mh-history-list{display:grid;gap:5px;min-width:0}
 @media(max-width:350px){.mh-mini-tab{padding:6px!important}.mh-mini-tab[aria-pressed=true]{padding:5px!important}.mh-mini-tab strong{font-size:11px!important}.mh-mini-count{font-size:12px}}
+
+/* Liens de réservation : action séparée de la fiche pour éviter les boutons imbriqués. */
+.mh-booking-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px;align-items:stretch;min-width:0}
+.mh-booking-action{display:inline-flex!important;align-items:center;justify-content:center;text-align:center;padding:6px 8px!important;min-width:0!important;max-width:102px;min-height:36px;font-size:12px!important;font-weight:650;line-height:1.2!important;text-decoration:none!important;white-space:normal!important;overflow-wrap:anywhere;border:1px solid #d5b9c9!important;border-radius:10px!important;color:#75435b!important;background:#f5e5ee!important;margin:0!important;box-shadow:none!important}
+.mh-booking-row>.mh-booking-action{max-width:82px}
+.mh-booking-missing{background:#fff!important;color:#8a697b!important;border-style:dashed!important}
+.mh-booking-fields{border:1px solid #e6d9df;background:#faf5fa;border-radius:12px;padding:10px;display:grid;gap:7px}
+.mh-booking-fields summary{font-weight:700;color:#79566a;cursor:pointer}
+.mh-booking-fields label{margin-top:7px}
+.mh-booking-preview{display:flex;gap:5px;margin-top:8px}.mh-booking-preview:empty{display:none}
+@media(max-width:350px){.mh-booking-row>.mh-booking-action{max-width:71px;padding:5px!important;font-size:11px!important}}
 
 </style>
 
