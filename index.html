@@ -2170,7 +2170,7 @@ body.mb-authenticated main.landing #nav .sign span {font-size:44px!important;lin
  function editList(r){
    let d=r?.donnees,fields=[['name','Nom',d?.name],['icon','Icône',d?.icon||'📝',icons],['color','Couleur',d?.color||palette[0],palette.map((v,i)=>[v,['Rose','Lilas','Vert','Pêche','Bleu','Jaune'][i]])]];
    if((!r||own(r))&&canShare())fields.push(['partage','Visibilité',r?.partenaire?'oui':'non',[['non','🔒 Privée – moi uniquement'],['oui','👥 Partagée avec '+who()]]]);
-   dialog(r?'Modifier la liste':'Nouvelle liste',fields,async v=>{let shared=v.partage===undefined?!!r?.partenaire:v.partage==='oui';delete v.partage;await change(r,{...(d||{items:[]}),...v},shared)})
+   dialog(r?'Modifier la liste':'Nouvelle liste',fields,async v=>{let shared=v.partage===undefined?!!r?.partenaire:v.partage==='oui';delete v.partage;await change(r,{...(d||{items:[]}),...(giftMode(d)||giftMode(v)?{giftMode:true}:{}),...v},shared)})
  }
  function editItem(r,t){
    if(!t)return mbQuickProduct(async v=>{let fresh=current(r);if(!fresh)throw Error('Liste inaccessible.');let d=clone(fresh.donnees);d.items.push({id:id(),name:v.name,qty:v.qty,note:v.note,price:'',done:false});await change(fresh,d,!!fresh.partenaire);return true},{private:true,title:'Ajouter un élément',subtitle:r.donnees.name});
@@ -2242,13 +2242,137 @@ body.mb-authenticated main.landing #nav .sign span {font-size:44px!important;lin
    return {warnings:merged.warnings}
  };
  window.mbOpenQuickGroceries=()=>{selected='groceries';render();let b=document.querySelector('.mbq-launch');if(b)b.click();else {let tries=0;let timer=setInterval(()=>{let b=document.querySelector('.mbq-launch');if(b||++tries>30||active!=='Courses'){clearInterval(timer);if(b&&active==='Courses')b.click()}},200)}};
+ // Carnet d'idées cadeaux : les lignes restent dans la liste synchronisée existante.
+ const giftNorm=v=>String(v||'').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/œ/g,'oe').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+ const giftMode=d=>!!d&&(d.giftMode===true||(/\bidees?\b/.test(giftNorm(d.name))&&/\bcadeaux?\b/.test(giftNorm(d.name))));
+ const giftCoreNames=['Katell','Romain','Liam','Lola'];
+ let giftFocusList=null,giftFocusUser=null,giftFocus='',giftContactFocus='',giftSearch='',giftRemote=null,giftRemoteBusy=false;
+ function giftCore(){
+   let people=accountAllowed('Famille')&&Array.isArray(home.people)?home.people:[];
+   return giftCoreNames.map((name,i)=>{let p=people.find(x=>giftNorm(x.name)===giftNorm(name))||{};return {key:'foyer:'+giftNorm(name),name,kind:'foyer',photo:p.photo||'',color:p.color||palette[i]}})
+ }
+ function giftBook(){
+   if(!accountView?.admin||!accountAllowed('Famille')||!u)return {people:[],groups:[]};
+   try{let b=JSON.parse(localStorage.getItem('mabulle-guestbook-v1:'+u)||'null');if(Array.isArray(b?.people)&&b.people.length)return b;if(giftRemote?.u===u&&giftRemote?.foyer===foyer&&Array.isArray(giftRemote.book?.people))return giftRemote.book;return b&&Array.isArray(b.people)?b:{people:[],groups:[]}}catch{return {people:[],groups:[]}}
+ }
+ function giftContactsFrom(book){
+   let out=[],seen=new Set();for(let c of Array.isArray(book?.people)?book.people:[]){
+     let name=String(c?.name||'').trim();if(!name)continue;let base='proche:'+String(c.id||giftNorm(name)),group=String(c.group||'Proches');
+     function push(entry){if(!seen.has(entry.key)){seen.add(entry.key);out.push(entry)}}
+     push({key:base,name,kind:'proche',group,detail:group,photo:c.photo||'',color:palette[1]});
+     let duplicates=new Map();
+     for(let m of Array.isArray(c.members)?c.members:[]){let member=String(m?.name||'').trim();if(!member)continue;let k=String(m.id||giftNorm(member)),n=(duplicates.get(k)||0)+1;duplicates.set(k,n);
+       push({key:base+':personne:'+k+(n>1?':'+n:''),name:member,kind:'proche',group,detail:name+(n>1?' · '+n:''),photo:m.photo||'',color:palette[3]})
+     }
+   }
+   return out.sort((a,b)=>a.group.localeCompare(b.group,'fr')||a.name.localeCompare(b.name,'fr')||a.detail.localeCompare(b.detail,'fr'))
+ }
+ function giftContacts(){return giftContactsFrom(giftBook())}
+ function giftRecipientData(rec){return rec?{key:rec.key,name:rec.name,kind:rec.kind,detail:rec.detail||''}:null}
+ function giftRecipientKey(t){return typeof t?.giftRecipient?.key==='string'?t.giftRecipient.key:''}
+ function giftFindRecipient(key,t=null){
+   if(!key)return null;
+   let rec=[...giftCore(),...giftContacts()].find(x=>x.key===key);if(rec)return rec;
+   if(t?.giftRecipient?.key===key)return t.giftRecipient;
+   return null
+ }
+ async function giftAutoContacts(){
+   if(giftRemoteBusy||!u||!foyer||!accountView?.admin||!accountAllowed('Famille')||giftBook().people.length)return;
+   if(giftRemote?.u===u&&giftRemote?.foyer===foyer&&Date.now()-giftRemote.at<60000)return;
+   const expected=u,expectedFoyer=foyer;giftRemoteBusy=true;
+   try{let rr=await cloud().call('/rest/v1/ma_bulle_proches_v1?foyer_id=eq.'+enc(expectedFoyer)+'&select=donnees');assertAccount(expected);if(foyer!==expectedFoyer)return;let b=rr?.[0]?.donnees;giftRemote={u:expected,foyer:expectedFoyer,at:Date.now(),book:b&&Array.isArray(b.people)?b:{groups:[],people:[]},error:''}}
+   catch(e){if(user()===expected)giftRemote={u:expected,foyer:expectedFoyer,at:Date.now(),book:{groups:[],people:[]},error:'Carnet non disponible en ligne.'}}
+   finally{giftRemoteBusy=false;if(user()===expected&&active==='Courses')safeRender()}
+ }
+ function giftAvatar(parent,rec){
+   let a=el('span',null,parent,'mb-gift-avatar');a.style.background=rec.color||'#f1e0e9';
+   if(typeof rec.photo==='string'&&/^data:image\/(?:jpeg|jpg|png|webp|gif|avif);base64,[A-Za-z0-9+/=\s]+$/i.test(rec.photo)){
+     let im=el('img',null,a);im.src=rec.photo;im.alt='Photo de '+rec.name;im.loading='lazy';im.onerror=()=>{a.replaceChildren();a.textContent=String(rec.name||'?').slice(0,1).toUpperCase()};
+   }else a.textContent=String(rec.name||'?').slice(0,1).toUpperCase();
+   return a
+ }
+ function giftEditItem(r,t=null,preset=''){
+   let all=[...giftCore(),...giftContacts()],existing=giftRecipientKey(t),chosen=preset||existing||'';
+   for(let item of r.donnees.items){let k=giftRecipientKey(item);if(k&&item.giftRecipient?.name&&!all.some(x=>x.key===k))all.push(item.giftRecipient)}
+   let opts=[['','À attribuer'],...all.map(x=>[x.key,x.name+(x.detail?' · '+x.detail:'')])];
+   dialog(t?'Modifier l’idée cadeau':'🎁 Ajouter une idée cadeau',[
+     ['name','Idée cadeau',t?.name||''],['recipient','Pour qui ?',chosen,opts],['occasion','Occasion (facultatif)',t?.giftOccasion||''],['price','Prix / budget (facultatif)',t?.price||''],['note','Lien ou note (facultatif)',t?.note||''],['qty','Quantité (facultatif)',t?.qty||'']
+   ],async v=>{
+     const fresh=current(r);if(!fresh)throw Error('Liste inaccessible.');
+     let d=clone(fresh.donnees),item=t?d.items.find(x=>x.id===t.id):{id:id(),done:false};
+     if(!item)throw Error('Idée introuvable.');if(t&&canon(item)!==canon(t))throw Error('Cette idée a été modifiée : ferme et rouvre sa fiche.');
+     const recipient=v.recipient?giftFindRecipient(v.recipient,t||fresh.donnees.items.find(x=>giftRecipientKey(x)===v.recipient)):null;if(v.recipient&&!recipient)throw Error('Cette fiche n’est plus disponible. Choisis un destinataire.');
+     Object.assign(item,{name:v.name,qty:v.qty,price:v.price,note:v.note,giftOccasion:v.occasion});
+     if(recipient)item.giftRecipient=giftRecipientData(recipient);else delete item.giftRecipient;
+     if(!t)d.items.push(item);d.giftMode=true;await change(fresh,d,!!fresh.partenaire);
+     if(recipient?.kind==='foyer')giftFocus=recipient.key;else if(recipient)giftContactFocus=recipient.key;
+   })
+ }
+ function giftMutate(r,t,op){
+   return action(async()=>{let fresh=current(r);if(!fresh)throw Error('Liste inaccessible.');let d=clone(fresh.donnees),item=d.items.find(x=>x.id===t.id);if(!item)throw Error('Idée déjà retirée.');if(canon(item)!==canon(t))throw Error('Cette idée a changé. Vérifie la dernière version.');
+     if(op==='remove')d.items=d.items.filter(x=>x.id!==t.id);else item.done=!!op;d.giftMode=true;await change(fresh,d,!!fresh.partenaire)})
+ }
+ function giftItemRow(parent,r,t){
+   let row=el('div',null,parent,'mb-list-row mb-gift-item'),check=el('input',null,row);check.type='checkbox';check.checked=!!t.done;check.disabled=!writable();check.setAttribute('aria-label','Acheté : '+t.name);
+   check.onchange=()=>{let value=check.checked;check.checked=!!t.done;giftMutate(r,t,value)};
+   const info=el('div',null,row);let title=el('strong',t.name,info);if(t.done)title.style.textDecoration='line-through';
+   const details=[t.giftOccasion,t.qty&&t.qty!=='1'?'Qté '+t.qty:'',t.price,t.note].filter(Boolean);if(details.length)el('small',details.join(' · '),info);
+   if(/^https:\/\/[^\s]+$/i.test(t.note||'')){let a=el('a','Voir le lien',info);a.href=t.note;a.target='_blank';a.rel='noopener noreferrer'}
+   if(writable()){let edit=btn(row,'⋯',()=>giftEditItem(r,t));edit.setAttribute('aria-label','Modifier '+t.name);let del=btn(row,'×',()=>{if(confirm('Supprimer cette idée cadeau ?'))giftMutate(r,t,'remove')});del.setAttribute('aria-label','Supprimer '+t.name)}
+ }
+ function giftItemsPanel(parent,r,key,label,items,rec=null){
+   let p=el('section',null,parent,'mb-gift-items-panel'),head=el('div',null,p,'mb-gift-panel-head');if(rec&&rec.photo)giftAvatar(head,rec);let title=el('div',null,head);el('strong',label,title);el('small',items.filter(t=>t.done).length+' acheté(s) sur '+items.length,title);
+   if(writable())btn(head,'+ Idée',()=>giftEditItem(r,null,key),'primary');
+   if(!items.length)el('small','Aucune idée pour le moment.',p,'mb-gift-empty');else for(let t of items)giftItemRow(p,r,t);
+   return p
+ }
+ function giftPage(root,r){
+   const d=r.donnees,core=giftCore(),contacts=giftContacts(),known=new Map([...core,...contacts].map(x=>[x.key,x]));let byKey=new Map();
+   for(let t of d.items){let k=giftRecipientKey(t);if(!byKey.has(k))byKey.set(k,[]);byKey.get(k).push(t);if(k&&!known.has(k)&&t.giftRecipient?.name)known.set(k,t.giftRecipient)}
+   if(giftFocusList!==r.id||giftFocusUser!==u){giftFocusList=r.id;giftFocusUser=u;giftFocus=core[0].key;giftContactFocus='';giftSearch=''}
+   if(!core.some(x=>x.key===giftFocus))giftFocus=core[0].key;
+   let layout=el('div',null,root,'mb-gift-layout');
+   el('h3','💕 Notre foyer',layout);let tiles=el('div',null,layout,'mb-gift-grid');
+   for(let rec of core){let ideas=byKey.get(rec.key)||[],b=btn(tiles,'',()=>{giftFocus=rec.key;render()},'mb-gift-card');b.setAttribute('aria-pressed',String(rec.key===giftFocus));b.style.setProperty('--gift-tint',rec.color||palette[0]);giftAvatar(b,rec);el('strong',rec.name,b);el('small',ideas.length+' idée'+(ideas.length===1?'':'s'),b)}
+   let focused=core.find(x=>x.key===giftFocus);giftItemsPanel(layout,r,focused.key,'Pour '+focused.name,byKey.get(focused.key)||[]);
+   let other=el('section',null,layout,'mb-gift-contacts');el('h3','💞 Amis et famille',other);
+   let opts=new Map(contacts.map(x=>[x.key,x]));for(let [k,items] of byKey){if(k&&!core.some(x=>x.key===k)&&!opts.has(k)&&known.get(k))opts.set(k,known.get(k))}
+   let find=el('input',null,other);find.type='search';find.placeholder='Rechercher un proche…';find.setAttribute('aria-label','Rechercher un proche');find.value=giftSearch;
+   let chooser=el('div',null,other,'mb-gift-choose'),sel=el('select',null,chooser);sel.setAttribute('aria-label','Choisir un proche');
+   let add=writable()?btn(chooser,'+ Idée',()=>{if(sel.value)giftEditItem(r,null,sel.value)},'primary'):null;
+   function fill(){
+     sel.replaceChildren();let ph=el('option','Choisir un proche',sel);ph.value='';
+     let q=giftNorm(giftSearch);
+     for(let rec of opts.values()){if(q&&!giftNorm(rec.name+' '+(rec.detail||'')+' '+(rec.group||'')).includes(q))continue;let o=el('option',rec.name+(rec.detail?' · '+rec.detail:''),sel);o.value=rec.key}
+     if(giftContactFocus&&[...sel.options].some(o=>o.value===giftContactFocus))sel.value=giftContactFocus;else sel.value='';
+     if(add)add.disabled=!sel.value;
+   }
+   let details=el('div',null,other);
+   function drawIdeas(){
+     details.replaceChildren();
+     const others=[...byKey.entries()].filter(([k,arr])=>k&&arr.length&&!core.some(x=>x.key===k));
+     if(giftContactFocus&&opts.has(giftContactFocus)){let rec=opts.get(giftContactFocus);giftItemsPanel(details,r,rec.key,'Pour '+rec.name+(rec.detail?' · '+rec.detail:''),byKey.get(rec.key)||[],rec)}
+     const rest=others.filter(([key])=>key!==giftContactFocus);
+     if(rest.length){let group=el('div',null,details,'mb-gift-contact-pills');for(let [k,arr] of rest){let rec=known.get(k);let b=btn(group,(rec?.name||'Fiche non retrouvée')+' · '+arr.length+' idée'+(arr.length===1?'':'s'),()=>{giftContactFocus=k;giftSearch='';render()},'mb-gift-contact-pill');b.setAttribute('aria-label','Voir les idées pour '+(rec?.name||'ce proche'))}}
+     if(!others.length&&!giftContactFocus)el('small','Choisis une personne dans les fiches enregistrées.',details,'mb-gift-empty')
+   }
+   find.oninput=()=>{giftSearch=find.value;fill()};sel.onchange=()=>{giftContactFocus=sel.value;if(add)add.disabled=!sel.value;drawIdeas()};fill();drawIdeas();
+   if(!contacts.length){giftAutoContacts();el('small',giftRemoteBusy?'Chargement des fiches proches…':giftRemote?.error||'Aucune fiche proche disponible. Retrouve-les dans Famille → Nos proches.',other,'mb-gift-empty');if(accountView?.admin&&accountAllowed('Famille'))btn(other,'Ouvrir les fiches Famille',()=>{active='Famille';render()})}
+   let unassigned=byKey.get('')||[];if(unassigned.length){let p=el('section',null,layout,'mb-gift-unassigned');el('h3','À attribuer · '+unassigned.length,p);el('small','Tes anciennes idées sont conservées. Modifie-les pour choisir la personne.',p);for(let t of unassigned)giftItemRow(p,r,t)}
+ }
+
  shoppingPage=function(p){
    stateReset();let root=el('section',null,p,'mb-lists');if(selected==='groceries'){btn(root,'← Mes listes',()=>{selected=null;render()});original(root);return}
    let r=rows.find(x=>x.id===selected&&!x.supprime),d=r?.donnees;
    if(r&&ready){
      btn(root,'← Mes listes',()=>{selected=null;render()});el('h2',(d.icon||'📝')+' '+d.name,root);
      el('p',r.partenaire?'👥 Partagée · Katell et Romain':'🔒 Privée · mon compte',root,'mb-list-note');cloudPanel(root);
-     let n=d.items.filter(t=>t.done).length;el('p',n+' / '+d.items.length+' éléments',root);let pr=el('progress',null,root);pr.max=d.items.length||1;pr.value=n;
+     let n=d.items.filter(t=>t.done).length;el('p',n+' / '+d.items.length+(giftMode(d)?' cadeaux achetés':' éléments'),root);let pr=el('progress',null,root);pr.max=d.items.length||1;pr.value=n;
+     if(giftMode(d)){
+       giftPage(root,r);
+       if(writable()){let det=el('details',null,root,'mb-gift-manage');el('summary','Gérer cette liste',det);let tools=el('div',null,det,'mb-list-tools');btn(tools,'Modifier la liste',()=>editList(r));btn(tools,'Dupliquer',()=>action(async()=>{let x=clone(d);x.name=(x.name+' (copie)').slice(0,200);x.giftMode=true;await change(null,x,false)}));if(own(r))btn(tools,'Supprimer',()=>{if(confirm('Supprimer cette liste ? Elle restera dans ton historique distant.'))action(()=>change(r,d,false,true))})}
+       return
+     }
      if(writable()){let tools=el('div',null,root,'mb-list-tools');btn(tools,'+ Ajouter',()=>editItem(r),'primary');btn(tools,'Modifier',()=>editList(r));btn(tools,'Dupliquer',()=>action(async()=>{let x=clone(d);x.name=(x.name+' (copie)').slice(0,200);await change(null,x,false)}));if(own(r))btn(tools,'Supprimer',()=>{if(confirm('Supprimer cette liste ? Elle restera dans ton historique distant.'))action(()=>change(r,d,false,true))})}
      if(!d.items.length)el('p','Aucun élément pour le moment.',root,'mb-list-note');
      for(let t of d.items){
@@ -3063,5 +3187,12 @@ body.mb-authenticated main.landing #nav .sign span {font-size:44px!important;lin
 .mb-meal-reported{margin:12px 0;background:#fff7f9;border:1px solid #e8cfd9;border-radius:15px;padding:12px}.mb-meal-reported summary{font-weight:700;color:#925b70;cursor:pointer}.mb-meal-reported>small{display:block;margin:8px 0}.mb-meal-reported-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:7px}.mb-meal-reported-card{display:flex;align-items:center;gap:10px;margin:0!important;padding:9px!important;border-radius:12px;background:white;border:1px solid #ead8df;min-width:0}.mb-meal-reported-card>div:last-child{min-width:0;flex:1}.mb-meal-reported-card small{display:block;margin:3px 0}.mb-meal-reported-card button{padding:5px 10px!important;font-size:12px!important;margin-top:3px!important}
 .mb-meal-summary{display:flex;align-items:center;gap:10px;padding:8px;background:#fcf1f5;border:1px solid #ead6df;border-radius:13px;margin:6px 0}.mb-meal-summary small,.mb-meal-selected small{display:block}.mb-meal-summary strong{display:block}.mb-meal-check{display:flex!important;align-items:center;gap:7px;line-height:1.4;margin:8px 0}.mb-meal-check input{width:auto!important;flex:0 0 auto}.mb-meal-check[hidden],.mb-meal-reorganize [hidden]{display:none!important}.mb-meal-error{color:#a0395a;font-size:13px;white-space:normal}.mb-meal-error:empty{display:none}.mb-meal-choice-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;max-height:42vh;overflow-y:auto;padding:4px}.mb-meal-choice{display:flex!important;flex-direction:column;justify-content:center;align-items:center;gap:5px;border:1px solid #e9d1de!important;background:#fff8fa!important;color:#684453!important;font-size:12px!important;padding:7px!important;white-space:normal!important;min-width:0;line-height:1.25;text-align:center;overflow-wrap:anywhere}.mb-meal-choice .mb-meal-thumb{width:min(100%,72px);height:auto;flex:none}.mb-meal-choice[aria-pressed=true]{border:2px solid #b65f85!important;background:#f7dce8!important}.mb-meal-selected{display:flex;align-items:center;gap:8px;margin:7px 0;padding:6px;border-radius:10px;background:#f7e5ec}.mb-meal-selected .mb-meal-thumb{width:42px;height:42px;flex-basis:42px}.mb-votes-table .mb-meal-thumb{width:50px;height:50px;margin:0 0 5px}.mb-meal-proposal .mb-meal-thumb{margin:8px auto}
 @media(max-width:600px){.mb-week-food{flex-direction:column;align-items:flex-start;gap:5px}.mb-week-food .mb-meal-thumb{width:100%;height:auto;aspect-ratio:1;max-width:84px;flex:none}.mb-meal-choice-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.mb-meal-reorganize-btn{font-size:10px!important;padding:4px 5px!important}.mb-week-cell-actions{gap:3px}.mb-meal-thumb-large{max-width:180px}}
+</style>
+<style id="mb-gift-list-style">
+.mb-gift-layout{display:grid;gap:12px;margin:12px 0}.mb-gift-layout h3{margin:0 0 5px;color:#86516a;font-size:17px}
+.mb-gift-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.mb-gift-card{min-width:0!important;min-height:110px!important;display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:5px;border:1px solid #e8cfdc!important;border-radius:17px!important;color:#684455!important;background:#fff9fb!important;padding:9px 5px!important;box-shadow:0 2px 6px #7f496b10!important}.mb-gift-card[aria-pressed=true]{border:2px solid #aa6386!important;background:#f7dce8!important}.mb-gift-card strong{font-size:14px;max-width:100%;overflow-wrap:anywhere}.mb-gift-card small{font-size:11px!important;color:#895d71}.mb-gift-avatar{display:grid;place-items:center;overflow:hidden;width:64px;height:64px;flex:0 0 64px;border-radius:50%;border:3px solid white;box-shadow:0 2px 7px #925c7728;color:#80546c;font-size:25px;font-weight:700;box-sizing:border-box}.mb-gift-avatar img{width:100%;height:100%;object-fit:cover;display:block}
+.mb-gift-items-panel,.mb-gift-contacts,.mb-gift-unassigned{border:1px solid #ead3df;background:#fff;border-radius:16px;padding:12px;min-width:0}.mb-gift-items-panel{background:#fffafc}.mb-gift-panel-head{display:flex;align-items:center;gap:8px;justify-content:space-between;margin-bottom:8px}.mb-gift-panel-head>div{flex:1;min-width:0;overflow-wrap:anywhere}.mb-gift-panel-head strong,.mb-gift-panel-head small{display:block}.mb-gift-panel-head .mb-gift-avatar{width:42px;height:42px;flex-basis:42px}.mb-gift-panel-head button,.mb-gift-choose button{flex:none!important;min-width:0!important;font-size:12px!important;padding:7px 10px!important;white-space:nowrap}.mb-gift-empty{display:block;padding:7px 2px;color:#947687}
+.mb-gift-contacts>input{width:100%;margin:7px 0!important;min-height:38px;box-sizing:border-box}.mb-gift-choose{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px;align-items:center;margin-bottom:9px}.mb-gift-choose select{width:100%;min-width:0;margin:0!important;min-height:38px}.mb-gift-contact-pills{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0}.mb-gift-contact-pill{max-width:100%;white-space:normal!important;text-align:left;background:#f3e7f1!important;color:#76506b!important;border:1px solid #e7d0de!important;border-radius:12px!important;font-size:12px!important;padding:7px 9px!important;overflow-wrap:anywhere}.mb-gift-item{margin:6px 0!important;min-width:0;grid-template-columns:26px minmax(0,1fr) auto auto;gap:6px!important}.mb-gift-item>div{min-width:0;overflow-wrap:anywhere}.mb-gift-item small{display:block;overflow-wrap:anywhere}.mb-gift-item a{font-size:12px;color:#985c7d}.mb-gift-item button{min-width:29px!important;font-size:14px!important;padding:5px!important}.mb-gift-item input[type=checkbox]{width:21px!important;height:21px!important;min-width:0!important}.mb-gift-unassigned{background:#fff8ee}.mb-gift-manage{border:1px solid #e8d4df;border-radius:12px;padding:10px;background:#fff}.mb-gift-manage summary{color:#8b5870;font-size:13px;font-weight:600;cursor:pointer}
+@media(max-width:600px){.mb-gift-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.mb-gift-card{min-height:103px!important}.mb-gift-avatar{width:57px;height:57px;flex-basis:57px}.mb-gift-items-panel,.mb-gift-contacts,.mb-gift-unassigned{padding:9px}.mb-gift-layout{gap:9px}.mb-gift-item{grid-template-columns:24px minmax(0,1fr) 28px 28px}}
 </style>
 </body></html>
