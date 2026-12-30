@@ -941,7 +941,7 @@ setInterval(()=>{let p=$('shared-shop-host');if(p&&!document.hidden&&!$('modal')
 
 let agendaDate=new Date(),agendaView=matchMedia('(max-width: 700px)').matches?'day':'week',agendaFilter='',agendaCat='',agendaRows=[],agendaFoyer=null,agendaError='',agendaLoading=false,agendaUser=null;
 const agendaColors={'Katell':'#f3c9da','Romain':'#cce2f5','Liam':'#d7eacb','Lola':'#e5d5f5','Rudy':'#f4c99c','Toute la famille':'#f8dfc7'};
-const agendaCategories=['Sport','Sortie scolaire','Présentiel','Télétravail','Congés','RTT','École','Travail','Santé','Beauté','Spiritualité','Loisirs','Anniversaire','Vacances','Administratif','Famille','Autre','Jour férié','Maison','Repas','Événement','Préparatifs','Véhicules','Séjours','Projets','Stocks'];
+const agendaCategories=['Sport','Sortie scolaire','Présentiel','Télétravail','Congés','RTT','École','Travail','Santé','Beauté','Spiritualité','Loisirs','Anniversaire','Vacances','Administratif','Famille','Autre','Jour férié','Fêtes et traditions','Maison','Repas','Événement','Préparatifs','Véhicules','Séjours','Projets','Stocks'];
 
 const agendaSchoolCache=new Map(), agendaSchoolPending=new Set();
 function agendaSchoolLoad(start,end){const key=day(start)+'/'+day(end);if(agendaSchoolCache.has(key)||agendaSchoolPending.has(key))return;agendaSchoolPending.add(key);const url=new URL('https://data.education.gouv.fr/api/explore/v2.1/catalog/datasets/fr-en-calendrier-scolaire/records');url.searchParams.set('where',`zones = 'Zone B' AND location = 'Nantes' AND start_date < '${day(end)}' AND end_date >= '${day(start)}'`);url.searchParams.set('limit','100');fetch(url).then(r=>{if(!r.ok)throw Error('Calendrier indisponible');return r.json()}).then(j=>{if(!Array.isArray(j.results))throw Error('Réponse invalide');agendaSchoolCache.set(key,j.results)}).catch(()=>agendaSchoolCache.set(key,null)).finally(()=>{agendaSchoolPending.delete(key);if(active==='Notre agenda'||active==='Accueil')render()});}
@@ -1002,10 +1002,38 @@ function mbMoonDetails(r){
   btn(card,'Fermer',()=>m.close(),'primary');m.showModal()
 }
 
-function agendaAutomatic(start,end){let out=[];function add(t,d,cat,person,color,finish=d,note=''){if((agendaFilter&&agendaFilter!==person)||(agendaCat&&agendaCat!==cat)||d>=end||finish<start)return;out.push({titre:t,occ:d,occEnd:finish,personne:person,categorie:cat,couleur:color,journee_entiere:true,automatic:true,description:note});}for(let y=start.getFullYear();y<=end.getFullYear();y++){let easter=agendaEaster(y);for(let [m,d,t] of [[1,1,'Jour de l’an'],[5,1,'Fête du Travail'],[5,8,'Victoire de 1945'],[7,14,'Fête nationale'],[8,15,'Assomption'],[11,1,'Toussaint'],[11,11,'Armistice'],[12,25,'Noël']])add(t,new Date(y,m-1,d),'Jour férié','Toute la famille','#f9e6b5');for(let [n,t] of [[1,'Lundi de Pâques'],[39,'Ascension'],[50,'Lundi de Pentecôte']])add(t,agendaShift(easter,n),'Jour férié','Toute la famille','#f9e6b5');for(let p of home.people.filter(p=>p.active&&/^\d{4}-\d{2}-\d{2}$/.test(p.birth||''))){let [by,bm,bd]=p.birth.split('-').map(Number);if(y<by)continue;let date=new Date(y,bm-1,Math.min(bd,new Date(y,bm,0).getDate()));add('🎂 Anniversaire de '+p.name,date,'Anniversaire',p.name,agendaColors[p.name]||p.color||'#f3c9da',date,'Date issue du profil familial de cet appareil.');}}let key=day(start)+'/'+day(end);agendaSchoolLoad(start,end);let seen=new Set();for(let r of agendaSchoolCache.get(key)||[]){let a=new Date(r.start_date),b=new Date(r.end_date);if(!Number.isFinite(+a)||!Number.isFinite(+b))continue;let d=new Date(a.getFullYear(),a.getMonth(),a.getDate()),f=new Date(b.getFullYear(),b.getMonth(),b.getDate());f.setMilliseconds(-1);let k=r.description+day(d)+day(f);if(seen.has(k))continue;seen.add(k);add(r.description,d,'Vacances','Toute la famille','#dce9f7',f,'Calendrier scolaire officiel – académie de Nantes, zone B.');}return out.concat(mbFullMoonEntries(start,end));}
+const mbSpecialCalendarPrefs=new Map();
+function mbSpecialCalendarPreferenceKey(kind){return 'mb-special-calendar-v1:'+(window.maBulleAgendaCloud?.user()||'local')+':'+kind}
+function mbSpecialCalendarVisible(kind){let key=mbSpecialCalendarPreferenceKey(kind);if(mbSpecialCalendarPrefs.has(key))return mbSpecialCalendarPrefs.get(key);try{return localStorage.getItem(key)!=='off'}catch{return true}}
+function mbSpecialCalendarToggle(kind){let value=!mbSpecialCalendarVisible(kind),key=mbSpecialCalendarPreferenceKey(kind);mbSpecialCalendarPrefs.set(key,value);try{localStorage.setItem(key,value?'on':'off')}catch{}render()}
+function mbSpecialNthSunday(y,m,n){let d=new Date(y,m-1,1);d.setDate(1+(7-d.getDay())%7+(n-1)*7);return d}
+function mbSpecialLastSunday(y,m){let d=new Date(y,m,0);d.setDate(d.getDate()-d.getDay());return d}
+function mbSpecialCalendarDates(y){
+  let out=[],easter=agendaEaster(y);
+  function put(title,date,kind='traditions',note=''){let legal=kind==='holidays';out.push({title,date,kind,cat:legal?'Jour férié':'Fêtes et traditions',color:legal?'#f9e6b5':'#e9dcf5',note:note||(legal?'Jour férié national en France métropolitaine (hors particularités locales).':'Fête ou tradition du calendrier français, non fériée.')})}
+  for(let [m,d,t] of [[1,1,'🎆 Jour de l’an'],[5,1,'Fête du Travail'],[5,8,'Victoire de 1945'],[7,14,'🇫🇷 Fête nationale'],[8,15,'Assomption'],[11,1,'Toussaint'],[11,11,'Armistice'],[12,25,'🎄 Noël']])put(t,new Date(y,m-1,d),'holidays');
+  for(let [n,t] of [[1,'Lundi de Pâques'],[39,'Ascension'],[50,'Lundi de Pentecôte']])put(t,agendaShift(easter,n),'holidays');
+  for(let [m,d,t] of [
+    [2,2,'🥞 Chandeleur'],[2,14,'💝 Saint-Valentin'],[3,8,'Journée internationale des droits des femmes'],[3,17,'☘️ Saint-Patrick'],
+    [4,1,'🐟 Poisson d’avril'],[5,15,'Journée internationale des familles'],[6,21,'🎶 Fête de la musique'],
+    [10,31,'🎃 Halloween'],[11,20,'Journée internationale des droits de l’enfant'],[12,6,'🎅 Saint-Nicolas'],[12,24,'🎄 Réveillon de Noël'],[12,31,'🥂 Saint-Sylvestre']
+  ])put(t,new Date(y,m-1,d));
+  let ep=new Date(y,0,2);ep=agendaShift(ep,(7-ep.getDay())%7);put('👑 Épiphanie / Galette des rois',ep,'traditions','Dimanche de célébration traditionnelle de l’Épiphanie en France, entre le 2 et le 8 janvier.');
+  put('🎭 Mardi gras',agendaShift(easter,-47));
+  put('💐 Fête des grands-mères',mbSpecialNthSunday(y,3,1));
+  put('🌿 Rameaux',agendaShift(easter,-7));
+  put('🐣 Pâques',easter);
+  let pentecost=agendaShift(easter,49);put('Pentecôte',pentecost);
+  let mother=mbSpecialLastSunday(y,5);if(+mother===+pentecost)mother=mbSpecialNthSunday(y,6,1);
+  put('💗 Fête des mères',mother);
+  put('💙 Fête des pères',mbSpecialNthSunday(y,6,3));
+  put('💛 Fête des grands-pères',mbSpecialNthSunday(y,10,1));
+  return out.sort((a,b)=>a.date-b.date);
+}
+function agendaAutomatic(start,end){let out=[];function add(t,d,cat,person,color,finish=d,note=''){if((agendaFilter&&agendaFilter!==person)||(agendaCat&&agendaCat!==cat)||d>=end||finish<start)return;out.push({titre:t,occ:d,occEnd:finish,personne:person,categorie:cat,couleur:color,journee_entiere:true,automatic:true,description:note});}for(let y=start.getFullYear();y<=end.getFullYear();y++){for(let x of mbSpecialCalendarDates(y))if(mbSpecialCalendarVisible(x.kind))add(x.title,x.date,x.cat,'Toute la famille',x.color,x.date,x.note);for(let p of home.people.filter(p=>p.active&&/^\d{4}-\d{2}-\d{2}$/.test(p.birth||''))){let [by,bm,bd]=p.birth.split('-').map(Number);if(y<by)continue;let date=new Date(y,bm-1,Math.min(bd,new Date(y,bm,0).getDate()));add('🎂 Anniversaire de '+p.name,date,'Anniversaire',p.name,agendaColors[p.name]||p.color||'#f3c9da',date,'Date issue du profil familial de cet appareil.');}}let key=day(start)+'/'+day(end);agendaSchoolLoad(start,end);let seen=new Set();for(let r of agendaSchoolCache.get(key)||[]){let a=new Date(r.start_date),b=new Date(r.end_date);if(!Number.isFinite(+a)||!Number.isFinite(+b))continue;let d=new Date(a.getFullYear(),a.getMonth(),a.getDate()),f=new Date(b.getFullYear(),b.getMonth(),b.getDate());f.setMilliseconds(-1);let k=r.description+day(d)+day(f);if(seen.has(k))continue;seen.add(k);add(r.description,d,'Vacances','Toute la famille','#dce9f7',f,'Calendrier scolaire officiel – académie de Nantes, zone B.');}return out.concat(mbFullMoonEntries(start,end));}
 
 function agendaShift(d,n){let x=new Date(d);x.setDate(x.getDate()+n);return x;}
-function mbCompactColor(r){const colors={'Santé':'#9565ba','Beauté':'#d783ac','Spiritualité':'#8c6ab7','Famille':'#63966b','Anniversaire':'#c96b91','Événement':'#b88a35','Loisirs':'#ce8750','Sport':'#4c94a0','École':'#638ac1','Sortie scolaire':'#638ac1','Travail':'#71839d','Présentiel':'#c96b91','Télétravail':'#63966b','Congés':'#b88a35','RTT':'#9565ba','Repas':'#63966b','Maison':'#a78b63'};return colors[r.categorie]||'#b36d8b';}
+function mbCompactColor(r){const colors={'Jour férié':'#bd933f','Fêtes et traditions':'#9576b0','Santé':'#9565ba','Beauté':'#d783ac','Spiritualité':'#8c6ab7','Famille':'#63966b','Anniversaire':'#c96b91','Événement':'#b88a35','Loisirs':'#ce8750','Sport':'#4c94a0','École':'#638ac1','Sortie scolaire':'#638ac1','Travail':'#71839d','Présentiel':'#c96b91','Télétravail':'#63966b','Congés':'#b88a35','RTT':'#9565ba','Repas':'#63966b','Maison':'#a78b63'};return colors[r.categorie]||'#b36d8b';}
 function agendaRange(){let d=new Date(agendaDate);d.setHours(0,0,0,0);if(agendaView==='month'){d.setDate(1);d=agendaShift(d,-((d.getDay()+6)%7));return [d,agendaShift(d,42)];}if(agendaView==='week')d=agendaShift(d,-((d.getDay()+6)%7));return [d,agendaShift(d,agendaView==='week'?7:1)];}
 let mbRdvMarkerState={user:null,foyer:null,ids:new Set()};
 function mbRdvHasMarker(r){let u=window.maBulleAgendaCloud?.user();return !!u&&mbRdvMarkerState.user===u&&mbRdvMarkerState.foyer===r.foyer_id&&!!r.id&&!r.automatic&&!r.localOverlay&&(r.auteur===u||!r.prive&&!!accountView?.admin)&&mbRdvMarkerState.ids.has(r.id)}
@@ -1194,6 +1222,9 @@ function agendaPage(p){
   btn(tools,'↻ Actualiser',async()=>{await agendaLoad();if(active==='Notre agenda'&&!$('modal').open)render()});btn(tools,'🖨 Planning familial',mbPrintWeek);btn(tools,'💼 Planning travail',()=>mbWorkHelp());
   btn(tools,(mbWorkVisible?'✓ ':'')+'Horaires travail',()=>{mbWorkVisible=!mbWorkVisible;render()},mbWorkVisible?'primary':'');
   if(accountView?.owner)btn(tools,(mbMoonVisible()?'✓ ':'')+'🌕 Pleines lunes',()=>{try{localStorage.setItem(mbMoonPreferenceKey(),mbMoonVisible()?'off':'on');render()}catch(e){alert('Préférence non enregistrée.')}},mbMoonVisible()?'primary':'');
+  el('small','Calendriers automatiques',options);
+  let specialLayers=el('div',null,options,'mb-agenda-option-tools');
+  for(let [kind,label] of [['holidays','🇫🇷 Jours fériés'],['traditions','🎉 Fêtes et traditions']]){let shown=mbSpecialCalendarVisible(kind);btn(specialLayers,(shown?'✓ ':'')+label,()=>mbSpecialCalendarToggle(kind),shown?'primary':'').setAttribute('aria-pressed',String(shown))}
   el('small','Modules visibles dans le calendrier',options);let layers=el('div',null,options,'mb-agenda-option-tools');
   for(let k of agendaLocalKinds)btn(layers,(agendaLocalVisible.has(k)?'✓ ':'')+k,()=>{if(agendaLocalVisible.has(k))agendaLocalVisible.delete(k);else agendaLocalVisible.add(k);render()},agendaLocalVisible.has(k)?'primary':'');
   el('small','Les rendez-vous privés restent visibles uniquement par leur auteur. Les éléments des modules locaux ne sont pas publiés dans l’agenda partagé.',options);
