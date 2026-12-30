@@ -1041,7 +1041,7 @@ function mbRdvHasNote(r){
  const u=window.maBulleAgendaCloud?.user();
  if(!u||agendaUser!==u||!r?.id||r.automatic||r.localOverlay||r.prive&&r.auteur!==u)return false;
  const note=typeof r.description==='string'?r.description.trim():'';
- return !!note&&!mhTreatmentAgendaMarker(r)&&!note.startsWith('Ma Bulle • Rappel privé ')&&!['Ma Bulle • Planning habituel','Ma Bulle • Exception travail','Ma Bulle • Rendez-vous privé'].includes(note)
+ return !!note&&!mhTreatmentAgendaMarker(r)&&!mhTodoAgendaMarker(r)&&!note.startsWith('Ma Bulle • Rappel privé ')&&!['Ma Bulle • Planning habituel','Ma Bulle • Exception travail','Ma Bulle • Rendez-vous privé'].includes(note)
 }
 function mbRdvMarkerSuffix(r){return (mbRdvHasNote(r)?' 📝':'')+(mbRdvHasMarker(r)?' 📎':'')}
 function mbRdvMarkerHint(r){return [mbRdvHasNote(r)?'Note à consulter':'',mbRdvHasMarker(r)?'Pièce jointe disponible':''].filter(Boolean).join(' · ')}
@@ -1161,7 +1161,7 @@ function mbRdvAttachmentPanel(m,r){
  load();
 }
 function agendaEdit(r,date){let m=$('modal');m.replaceChildren();el('h2',r?'Modifier le rendez-vous':'Nouveau rendez-vous',m);let f=el('form',null,m),v={};function field(k,l,type,value,opts){let i=el(opts?'select':'input',null,el('label',l,f));if(opts)opts.forEach(([a,b])=>{el('option',b,i).value=a});else i.type=type;i.value=value??'';v[k]=i;return i;}let local=d=>day(d)+'T'+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');field('titre','Titre','text',r?.titre).required=true;field('debut','Début','datetime-local',r?local(new Date(r.debut)):day(date||agendaDate)+'T09:00').required=true;field('fin','Fin facultative','datetime-local',r?.fin?local(new Date(r.fin)):'');field('personne','Personne','',r?.personne||'Toute la famille',Object.keys(agendaColors).map(x=>[x,x]));field('categorie','Catégorie','',r?.categorie||'Famille',agendaCategories.map(x=>[x,x]));field('lieu','Lieu','text',r?.lieu);field('description','Notes','text',r?.description);let repeat=field('recurrence','Répétition','',mbAgendaRepeatChoice(r),[['none','Jamais'],['daily','Chaque jour'],['weekly','Chaque semaine'],['biweekly','Toutes les 2 semaines'],['monthly','Chaque mois'],['yearly','Chaque année']]);let holidays=field('hors_vacances_scolaires','Hors vacances scolaires (zone B – Nantes)','checkbox','');holidays.checked=r?.hors_vacances_scolaires===true;let explain=el('small','Les séances pendant les vacances sont ignorées, sans décaler la série.',f);function syncSchoolOption(){let enabled=repeat.value!=='none';holidays.disabled=!enabled;holidays.parentElement.style.display=enabled?'':'none';explain.style.display=enabled?'':'none'}repeat.onchange=syncSchoolOption;syncSchoolOption();for(let [k,l] of [['journee_entiere','Toute la journée'],['prive','Privé (moi uniquement)'],['rappel_veille','Rappel la veille (préférence)'],['rappel_jour','Rappel le jour même (préférence)']]){let i=field(k,l,'checkbox','');i.checked=r?.[k]??k.startsWith('rappel');}let pj=mbRdvFileInput(f);let b=el('button','Enregistrer',f,'primary');b.type='submit';btn(f,'Annuler',()=>m.close());f.onsubmit=async e=>{e.preventDefault();if(!v.titre.value.trim())return;let files=[...pj.files];try{mbRdvValidateFiles(files)}catch(e){return alert(e.message)}let data=mbAgendaRepeatPayload(Object.fromEntries(Object.entries(v).map(([k,i])=>[k,i.type==='checkbox'?i.checked:i.value])),r);data.debut=new Date(data.debut).toISOString();data.fin=data.fin?new Date(data.fin).toISOString():null;if(data.fin&&data.fin<data.debut)return alert('La fin doit suivre le début.');data.couleur=({'Présentiel':'#eadcc9','Télétravail':'#f3c9da','Congés':'#d7eacb','RTT':'#e5d5f5','Beauté':'#f2c8dc','Spiritualité':'#d9caed'})[data.categorie]||agendaColors[data.personne];b.disabled=true;pj.disabled=true;let c=window.maBulleAgendaCloud,u=c?.user(),saved=false;try{if(r&&data.prive){let attached=await mbRdvOwnFiles(c,r,u);if(attached.some(d=>d.acces==='parents'))throw Error('Pour rendre ce rendez-vous privé, retire d’abord les pièces jointes partagées depuis sa fiche. Tu pourras ensuite les ajouter en privé.');}let res=await c.call('/rest/v1/ma_bulle_agenda'+(r?'?id=eq.'+r.id:''),r?'PATCH':'POST',r?data:{...data,foyer_id:agendaFoyer},files.length?'return=representation':'return=minimal');saved=true;let issues=[];if(files.length){try{let out=Array.isArray(res)?res[0]:res;let result=await mbRdvUploadFiles(c,out,files,u);issues=result.issues}catch(err){issues=[err.message]}}m.close();await agendaLoad();if(issues.length)alert('Rendez-vous enregistré, mais ajout des pièces jointes incomplet. Vérifie les fichiers depuis le rendez-vous : '+issues.join(' ; '));}catch(e){if(saved){m.close();alert('Rendez-vous enregistré. Vérifie les fichiers dans l’agenda : '+e.message)}else{alert(/recurrence_interval|hors_vacances_scolaires|PGRST204/i.test(e.message||'')?'Pour activer ces options, exécute d’abord le fichier ma-bulle-recurrences.sql dans Supabase.':e.message);b.disabled=false;pj.disabled=false;}}};m.showModal();}
-function agendaDetails(r){if(mhTreatmentAgendaMarker(r)){mhTreatmentAgendaDetails(r);return}if(r.fullMoon){mbMoonDetails(r);return}let m=$('modal');m.replaceChildren();el('h2',r.titre,m);el('p',r.occ.toLocaleString('fr-FR')+' · '+(r.personne||'Famille'),m);el('p',[r.categorie,r.lieu,mbRdvHasNote(r)?'':r.description,r.localOverlay?'Local uniquement':r.automatic?'Automatique':r.prive?'Privé':'Partagé'].filter(Boolean).join(' · '),m);let repeatLabel=mbAgendaRepeatLabel(r);if(repeatLabel)el('small','🔁 '+repeatLabel,m);if(mbRdvHasNote(r)){let note=el('section',null,m,'mb-rdv-note-box');el('strong','📝 Notes — à ne pas oublier',note);el('p',r.description.trim(),note)}if(r.localOverlay){let module=r.sourceModule||({Maison:'Maison',Repas:'Repas',Événement:'Mes événements',Préparatifs:'Mes événements'})[r.categorie];if(module&&accountAllowed(module))btn(m,'Ouvrir la rubrique',()=>{m.close();active=module;render()});}if(r.description==='Ma Bulle • Planning habituel'&&r.auteur===agendaUser)btn(m,'Modifier uniquement cette journée',()=>{m.close();mbWorkHelp(r.occ)});if(!r.automatic&&r.auteur===agendaUser){btn(m,'Modifier la série / le rendez-vous',()=>{m.close();agendaEdit(r)});btn(m,'Supprimer',async()=>{if(!confirm('Supprimer ce rendez-vous et toutes ses répétitions ?'))return;try{let c=window.maBulleAgendaCloud,u=c?.user();let attached=await mbRdvOwnFiles(c,r,u);if(attached.length){if(!confirm('Supprimer également les '+attached.length+' pièce(s) jointe(s) de ce rendez-vous ? Cette suppression est définitive.'))return;for(let d of attached)await mbRdvRemove(c,d,u)}await c.call('/rest/v1/ma_bulle_agenda?id=eq.'+r.id,'DELETE');m.close();await agendaLoad()}catch(e){alert(e.message)}});}if(r.id&&r.auteur===agendaUser&&['École','Sortie scolaire','Sport'].includes(r.categorie))mbSchoolPanel(m,r);mbRdvAttachmentPanel(m,r);btn(m,'Fermer',()=>m.close());m.showModal();}
+function agendaDetails(r){if(mhTodoAgendaMarker(r)){mhTodoAgendaDetails(r);return}if(mhTreatmentAgendaMarker(r)){mhTreatmentAgendaDetails(r);return}if(r.fullMoon){mbMoonDetails(r);return}let m=$('modal');m.replaceChildren();el('h2',r.titre,m);el('p',r.occ.toLocaleString('fr-FR')+' · '+(r.personne||'Famille'),m);el('p',[r.categorie,r.lieu,mbRdvHasNote(r)?'':r.description,r.localOverlay?'Local uniquement':r.automatic?'Automatique':r.prive?'Privé':'Partagé'].filter(Boolean).join(' · '),m);let repeatLabel=mbAgendaRepeatLabel(r);if(repeatLabel)el('small','🔁 '+repeatLabel,m);if(mbRdvHasNote(r)){let note=el('section',null,m,'mb-rdv-note-box');el('strong','📝 Notes — à ne pas oublier',note);el('p',r.description.trim(),note)}if(r.localOverlay){let module=r.sourceModule||({Maison:'Maison',Repas:'Repas',Événement:'Mes événements',Préparatifs:'Mes événements'})[r.categorie];if(module&&accountAllowed(module))btn(m,'Ouvrir la rubrique',()=>{m.close();active=module;render()});}if(r.description==='Ma Bulle • Planning habituel'&&r.auteur===agendaUser)btn(m,'Modifier uniquement cette journée',()=>{m.close();mbWorkHelp(r.occ)});if(!r.automatic&&r.auteur===agendaUser){btn(m,'Modifier la série / le rendez-vous',()=>{m.close();agendaEdit(r)});btn(m,'Supprimer',async()=>{if(!confirm('Supprimer ce rendez-vous et toutes ses répétitions ?'))return;try{let c=window.maBulleAgendaCloud,u=c?.user();let attached=await mbRdvOwnFiles(c,r,u);if(attached.length){if(!confirm('Supprimer également les '+attached.length+' pièce(s) jointe(s) de ce rendez-vous ? Cette suppression est définitive.'))return;for(let d of attached)await mbRdvRemove(c,d,u)}await c.call('/rest/v1/ma_bulle_agenda?id=eq.'+r.id,'DELETE');m.close();await agendaLoad()}catch(e){alert(e.message)}});}if(r.id&&r.auteur===agendaUser&&['École','Sortie scolaire','Sport'].includes(r.categorie))mbSchoolPanel(m,r);mbRdvAttachmentPanel(m,r);btn(m,'Fermer',()=>m.close());m.showModal();}
 let mbAgendaQuery='',mbAgendaQueryUser=null,mbAgendaOptionsOpen=false,mbAgendaRestoreFocus=null;
 function mbAgendaSearchNorm(value){
   return String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/œ/g,'oe').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()
@@ -1471,12 +1471,13 @@ function hsave(){return mhSavePrivate().catch(e=>{alert('Sauvegarde Santé impos
 async function hunlock(p){try{let raw=await mhVaultEnsure(true);if(!raw&&p.length<12)throw Error('Choisissez au moins 12 caractères.');let box=raw?JSON.parse(raw):null;let salt=box?un64(box.salt):crypto.getRandomValues(new Uint8Array(16));let key=await derive(p,salt),data=box?JSON.parse(dec.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:un64(box.iv)},key,un64(box.data)))):blankHealth();health=data;hkey=key;hsalt=salt;if(!box){try{await mhSavePrivate()}catch(e){health=null;hkey=null;throw e}}render()}catch(e){alert('Ouverture impossible : vérifiez le mot de passe et le stockage. '+e.message)}}
 function hform(title,fields,cb){let m=$('modal');m.replaceChildren();el('h2',title,m);let f=el('form',null,m),inputs={};for(let [k,label,type,value,opts] of fields){let l=el('label',label,f),i=el(type==='select'?'select':type==='textarea'?'textarea':'input',null,l);if(type==='select')for(let x of opts){let o=el('option',x,i);o.value=x}else if(type!=='textarea'){i.type=type;if(type==='number'){i.step='any';i.min='0'}}i.value=value??'';inputs[k]=i}let b=el('button','Enregistrer',f,'primary');b.type='submit';btn(f,'Annuler',()=>m.close());f.onsubmit=async e=>{e.preventDefault();if(b.disabled)return;let before=JSON.stringify(health);b.disabled=true;try{cb(Object.fromEntries(Object.entries(inputs).map(([k,i])=>[k,i.value])));await mhSavePrivate();m.close();render()}catch(e){health=JSON.parse(before);alert('Enregistrement impossible : '+e.message);m.close();render()}finally{b.disabled=false}};m.showModal()}
 async function hdownload(){try{await hqueue;let raw=await mhVaultEnsure(true);if(!raw)return alert('Aucune copie Santé à exporter.');mhDownloadRaw(raw,JSON.parse(raw)?.data?'sante-chiffree.json':'sante-prive.json')}catch(e){alert('Export Santé impossible : '+e.message)}}
-function healthPage(p){if(!mhVaultState.loaded){mhVaultLoading(p);return}if(!health)health=readOpen(hk);el('h2','🩺 Mon carnet de santé familial',p);if(!health){el('p','Espace privé • données chiffrées sur cet appareil. Conservez votre mot de passe : il ne peut pas être récupéré.',p);let f=el('form',null,p),i=el('input',null,f);i.type='password';i.placeholder='Mot de passe';i.required=true;let b=el('button',mhVaultRaw()?'Déverrouiller':'Créer mon espace privé',f,'primary');b.type='submit';f.onsubmit=e=>{e.preventDefault();hunlock(i.value)};if(!mhVaultRaw())btn(p,'Continuer sans mot de passe',()=>openPrivate('h'));else btn(p,'Exporter le coffre Santé',hdownload);return}let ac=el('div',null,p,'actions');privacyButton(ac,'h');if(hkey)btn(ac,'🔒 Verrouiller',async()=>{await hqueue;health=null;hkey=null;render()});btn(ac,hkey?'Sauvegarde chiffrée':'Sauvegarde privée',hdownload);btn(ac,'Importer mes données privées',()=>{let i=document.createElement('input');i.type='file';i.accept='.json';i.onchange=async()=>{let before=health;try{let d=JSON.parse(await i.files[0].text());if(d.data&&d.salt&&d.iv){if(confirm('Remplacer le coffre par cette sauvegarde chiffrée ?')){await hqueue;await mhVaultWrite(JSON.stringify(d));health=null;hkey=null;render()}return}if(d.open)d=d.open;if(!Object.keys(blankHealth()).every(k=>Array.isArray(d[k])))throw Error('Fichier invalide');if(confirm('Remplacer les données Santé actuelles par ce fichier privé ?')){health=d;await mhSavePrivate();render()}}catch(e){health=before;alert('Import impossible : '+e.message)}};i.click()});let settings=el('details',null,p);el('summary','⚙ Confidentialité et sauvegardes',settings);settings.append(ac);el('small','Carnet enregistré dans le stockage local étendu.',settings);
+function healthPage(p){if(!mhVaultState.loaded){mhVaultLoading(p);return}if(!health)health=readOpen(hk);el('h2','🩺 Mon carnet de santé familial',p);if(!health){el('p','Espace privé • données chiffrées sur cet appareil. Conservez votre mot de passe : il ne peut pas être récupéré.',p);let f=el('form',null,p),i=el('input',null,f);i.type='password';i.placeholder='Mot de passe';i.required=true;let b=el('button',mhVaultRaw()?'Déverrouiller':'Créer mon espace privé',f,'primary');b.type='submit';f.onsubmit=e=>{e.preventDefault();hunlock(i.value)};if(!mhVaultRaw())btn(p,'Continuer sans mot de passe',()=>openPrivate('h'));else btn(p,'Exporter le coffre Santé',hdownload);return}let ac=el('div',null,p,'actions');privacyButton(ac,'h');if(hkey)btn(ac,'🔒 Verrouiller',async()=>{await hqueue;health=null;hkey=null;render()});btn(ac,hkey?'Sauvegarde chiffrée':'Sauvegarde privée',hdownload);btn(ac,'Importer mes données privées',()=>{let i=document.createElement('input');i.type='file';i.accept='.json';i.onchange=async()=>{let before=health;try{let d=JSON.parse(await i.files[0].text());if(d.data&&d.salt&&d.iv){if(confirm('Remplacer le coffre par cette sauvegarde chiffrée ?')){await hqueue;await mhVaultWrite(JSON.stringify(d));mhTodoInvalidate();health=null;hkey=null;render()}return}if(d.open)d=d.open;if(!Object.keys(blankHealth()).every(k=>Array.isArray(d[k])))throw Error('Fichier invalide');if(confirm('Remplacer les données Santé actuelles par ce fichier privé ?')){health=d;await mhSavePrivate();render()}}catch(e){health=before;alert('Import impossible : '+e.message)}};i.click()});let settings=el('details',null,p);el('summary','⚙ Confidentialité et sauvegardes',settings);settings.append(ac);el('small','Carnet enregistré dans le stockage local étendu.',settings);
 let shell=el('div',null,p,'mb-health mh-simple');p.append(settings);
 let tabs=el('div',null,shell,'mh-profile-tabs');
 for(let [n,i] of ['Tous',...hp].map((n,i)=>[n,i])){
   let b=btn(tabs,'',()=>{mhPerson=n;if(htab!=='Antécédents'||!mhAntecedentAllowed(n))htab='Accueil';render()},'mh-profile');b.style.background=['#eee5dc','#f5dce7','#dce9f5','#dcebdc','#e9def5'][i];b.setAttribute('aria-pressed',String(mhPerson===n));mhAvatar(b,n,true);el('strong',n,b)
 }
+mhTodoProject(health);
 if(htab==='Antécédents'&&!mhAntecedentAllowed(mhPerson))htab='Accueil';
 if(mhAntecedentAllowed(mhPerson)){
   let sections=el('div',null,shell,'mh-health-section-tabs');sections.setAttribute('role','group');sections.setAttribute('aria-label','Rubriques du carnet de santé');
@@ -1486,7 +1487,7 @@ if(htab==='Antécédents'){mhAntecedentPanel(shell);return}
 if(htab==='Accueil'){mhOverviewNew(shell);return}
 btn(shell,'← Retour au carnet',()=>{htab='Accueil';render()});el('h3',htab,shell);p=shell;if(htab==='Historique'){hlist(p,'notes',[['person','Personne','select',hp[0],hp],['name','Rubrique','text'],['detail','Information','textarea']],r=>true);return}
 if(htab==='Traitements'){mhTreatmentPanel(p,true);return}
-if(healthExtra(p))return;let person=hp.includes(htab)?htab:'';if(person||htab==='Rendez-vous'||htab==='Accueil'){let rows=health.records.filter(r=>(!person||r.person===person)&&(mhPerson==='Tous'||r.person===mhPerson));let latest={};for(let r of rows.filter(r=>r.status==='Effectué').sort((a,b)=>a.date.localeCompare(b.date)))latest[r.person+'|'+r.specialty]=r;let follow=Object.values(latest).filter(r=>r.end);if(htab==='Accueil'){healthOverview(p);el('p',follow.filter(r=>r.end<day()).length+' suivis à vérifier • '+rows.filter(r=>r.status!=='Effectué').length+' rendez-vous à prévoir',p);rows=follow}else{btn(p,'+ Consultation / rendez-vous',()=>editRecord(null,mhPerson==='Tous'?person:mhPerson));}let filter=el('input',null,p);filter.placeholder='Rechercher un praticien, une spécialité…';let list=el('div',null,p);function draw(){list.replaceChildren();for(let r of [...rows].sort((a,b)=>b.date.localeCompare(a.date)).filter(r=>JSON.stringify(r).toLowerCase().includes(filter.value.toLowerCase()))){let a=el('article',null,list);el('strong',r.person+' • '+r.specialty+' • '+r.name,a);el('small',r.date+' · '+r.status+(r.end?' · Suivi : '+r.end+(r.end<day()?' (à vérifier)':''):''),a);el('p',r.detail,a);btn(a,'Modifier',()=>editRecord(r,person));btn(a,'Supprimer',async()=>{if(confirm('Supprimer cette ligne ?')){health.records=health.records.filter(x=>x!==r);await hsave();render()}})}}filter.oninput=draw;draw();if(person){el('h3','Renseignements / allergies / opérations',p);hlist(p,'notes',[['person','Personne','select',person,hp],['name','Rubrique','text'],['detail','Information','textarea']],r=>r.person===person,{person})}return}
+if(healthExtra(p))return;let person=hp.includes(htab)?htab:'';if(person||htab==='Rendez-vous'||htab==='Accueil'){let rows=health.records.filter(r=>(!person||r.person===person)&&(mhPerson==='Tous'||r.person===mhPerson));let latest={};for(let r of rows.filter(r=>r.status==='Effectué').sort((a,b)=>a.date.localeCompare(b.date)))latest[r.person+'|'+r.specialty]=r;let follow=Object.values(latest).filter(r=>r.end);if(htab==='Accueil'){healthOverview(p);el('p',follow.filter(r=>r.end<day()).length+' suivis à vérifier • '+rows.filter(r=>r.status!=='Effectué').length+' rendez-vous à prévoir',p);rows=follow}else{btn(p,'+ Consultation / rendez-vous',()=>editRecord(null,mhPerson==='Tous'?person:mhPerson));}let filter=el('input',null,p);filter.placeholder='Rechercher un praticien, une spécialité…';let list=el('div',null,p);function draw(){list.replaceChildren();for(let r of [...rows].sort((a,b)=>b.date.localeCompare(a.date)).filter(r=>JSON.stringify(r).toLowerCase().includes(filter.value.toLowerCase()))){let a=el('article',null,list);el('strong',r.person+' • '+r.specialty+' • '+r.name,a);el('small',r.date+' · '+r.status+(r.end?' · Suivi : '+r.end+(r.end<day()?' (à vérifier)':''):''),a);el('p',r.detail,a);btn(a,'Modifier',()=>editRecord(r,person));btn(a,'Supprimer',()=>mhTodoDeleteRecord(r))}}filter.oninput=draw;draw();if(person){el('h3','Renseignements / allergies / opérations',p);hlist(p,'notes',[['person','Personne','select',person,hp],['name','Rubrique','text'],['detail','Information','textarea']],r=>r.person===person,{person})}return}
 if(htab==='Praticiens'){btn(p,'+ Ajouter un contact',()=>mhPractitionerEdit(null),'primary');for(let r of health.practitioners)mhPractitionerCard(p,r,()=>mhPractitionerEdit(r),async()=>{if(confirm('Supprimer ce contact ?')){health.practitioners=health.practitioners.filter(x=>x!==r);await hsave();render()}})}else if(htab==='Accès santé'){el('p','Enregistrez uniquement des liens, jamais vos identifiants ni mots de passe.',p);hlist(p,'other',[['name','Site','text'],['detail','Adresse du site','text']],r=>r.group===htab,{group:htab})}else hlist(p,'other',[['person','Personne','select',hp[0],hp],['name','Intitulé','text'],['date','Date','date'],['end','Échéance','date'],['detail','Informations / montant / résultat','textarea']],r=>r.group===htab,{group:htab});}
 
 // Les antécédents restent dans le coffre Santé privé existant.
@@ -1603,7 +1604,7 @@ function mhRecordHasPassed(r,now){
  return !!r.time&&String(r.time).slice(0,5)<now.toTimeString().slice(0,5)
 }
 function mhAgendaHealthEligible(r,person){
- return !!r.id&&!r.automatic&&!r.localOverlay&&r.categorie==='Santé'&&!String(r.description||'').startsWith('Ma Bulle • Rappel privé ')&&!mhTreatmentAgendaMarker(r)&&(person==='Tous'?hp.includes(r.personne)||r.personne==='Toute la famille':r.personne===person)&&(!r.prive||r.auteur===agendaUser)
+ return !!r.id&&!r.automatic&&!r.localOverlay&&r.categorie==='Santé'&&!String(r.description||'').startsWith('Ma Bulle • Rappel privé ')&&!mhTreatmentAgendaMarker(r)&&!mhTodoAgendaMarker(r)&&(person==='Tous'?hp.includes(r.personne)||r.personne==='Toute la famille':r.personne===person)&&(!r.prive||r.auteur===agendaUser)
 }
 function mhAgendaHasPassed(r,now){
  let end=r.occEnd||r.occ;
@@ -1690,8 +1691,8 @@ function mhAgendaMatch(a,r,date){
   return (a.id&&r.agendaId===a.id&&day(a.occ)===date)||(a.personne===r.person&&day(a.occ)===date&&[r.specialty,r.name].filter(Boolean).some(v=>mhNorm(a.titre)===mhNorm(v)||mhNorm(a.titre).includes(mhNorm(v))))
 }
 function mhSavePrivate(){
-  let snapshot=JSON.stringify(health),key=hkey,salt=hsalt;
-  let task=hqueue.catch(()=>{}).then(async()=>{let raw;if(!key)raw=JSON.stringify({open:JSON.parse(snapshot)});else{let iv=crypto.getRandomValues(new Uint8Array(12)),ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,enc.encode(snapshot));raw=JSON.stringify({salt:b64(salt),iv:b64(iv),data:b64(ct)})}await mhVaultWrite(raw)});
+  let snapshot=JSON.stringify(health),key=hkey,salt=hsalt,todoOwner=mhTodoOwner();
+  let task=hqueue.catch(()=>{}).then(async()=>{let raw;if(!key)raw=JSON.stringify({open:JSON.parse(snapshot)});else{let iv=crypto.getRandomValues(new Uint8Array(12)),ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,enc.encode(snapshot));raw=JSON.stringify({salt:b64(salt),iv:b64(iv),data:b64(ct)})}await mhVaultWrite(raw);mhTodoProject(JSON.parse(snapshot),todoOwner)});
   hqueue=task.catch(()=>{});return task
 }
 // Portraits privés des praticiens : vignettes locales, jamais des URL distantes.
@@ -1835,6 +1836,77 @@ function mhPractitionerEdit(r){
  },null,null,[['specialty','Spécialité','text'],['bookingUrl','Lien direct de prise de rendez-vous','url']],true)
 }
 
+// Uniquement un compteur privé sur cet appareil, sans patient, praticien, motif ni note.
+const mhTodoCache=new Map(),mhTodoLoads=new Set();
+function mhTodoOwner(){return window.maBulleAgendaCloud?.user()||null}
+function mhTodoKey(owner){return 'mb-health-todo-count-v1:'+owner}
+function mhTodoIsPending(r){return r.status==='À prévoir'||(r.status==='Planifié'&&!r.date)}
+function mhTodoCount(data){
+ const rows=mhScopeRows(data,'Tous',day());return rows.pending.length+rows.follow.length
+}
+function mhTodoProject(data,owner=mhTodoOwner()){
+ if(!owner||owner!==mhTodoOwner()||!data||!accountAllowed('Santé'))return;
+ const value=mhTodoCount(data);if(mhTodoCache.get(owner)===value)return;
+ mhTodoCache.set(owner,value);mhDbSet(mhTodoKey(owner),String(value)).catch(()=>{});
+}
+function mhTodoInvalidate(owner=mhTodoOwner()){if(!owner)return;mhTodoCache.set(owner,null);mhDbSet(mhTodoKey(owner),null).catch(()=>{})}
+function mhTodoRead(){
+ const owner=mhTodoOwner();if(!owner||!accountAllowed('Santé'))return null;
+ if(mhTodoCache.has(owner))return mhTodoCache.get(owner);
+ if(!mhTodoLoads.has(owner)){
+  mhTodoLoads.add(owner);mhDbGet(mhTodoKey(owner)).then(raw=>{if(!mhTodoCache.has(owner)){let value=raw!==null&&/^\d+$/.test(raw)?Number(raw):null;mhTodoCache.set(owner,value);if(mhTodoOwner()===owner&&active==='Courses'&&!document.querySelector('dialog[open]'))render()}}).catch(()=>{}).finally(()=>mhTodoLoads.delete(owner))
+ }
+ return null
+}
+function mhTodoOpen(){if(!accountAllowed('Santé'))return;mhPerson='Tous';htab='Accueil';mhCompactView='todo';active='Santé';render();window.scrollTo(0,0)}
+function mhTodoPrivateRow(parent,always=false){
+ if(!accountAllowed('Santé'))return 0;
+ let n=mhTodoRead();
+ if(n>0){let b=btn(parent,'',mhTodoOpen,'mb-todo-health-row');el('span','📞',b);let body=el('span',null,b,'mb-todo-health-info');el('strong',n+' RDV à prendre',body);el('small','🔒 Dans mon carnet Santé',body);el('span','›',b);return n}
+ if(n===null&&always)btn(parent,'🔒 Voir mes rendez-vous à prendre',mhTodoOpen,'mb-todo-health-row');else if(n===0&&always)el('small','Aucun RDV à prendre renseigné.',parent,'mb-todo-health-empty');
+ return 0
+}
+function mhTodoMarker(r){return 'Ma Bulle • RDV à prendre '+r.todoReminderRef}
+function mhTodoAgendaMarker(r){return /^Ma Bulle • RDV à prendre [a-z0-9]+$/i.test(String(r?.description||''))}
+function mhTodoAgendaDetails(r){
+ let m=$('modal');if(m.open)m.close();m.replaceChildren();el('h2','📞 Rendez-vous à prendre',m);el('p',mhDateLabel(day(r.occ))+' · Rappel privé',m);el('small','Le motif et le praticien restent dans le carnet Santé. Pour modifier ce rappel ou indiquer que le rendez-vous est pris, ouvre Santé.',m);
+ if(accountAllowed('Santé'))btn(m,'Ouvrir les RDV à prendre',()=>{m.close();mhTodoOpen()},'primary');btn(m,'Fermer',()=>m.close());m.showModal()
+}
+async function mhTodoSyncAgenda(r,owner,origin){
+ const c=window.maBulleAgendaCloud,valid=()=>health===origin&&origin.records.includes(r)&&c?.user()===owner;
+ const wanted=mhTodoIsPending(r)&&/^\d{4}-\d{2}-\d{2}$/.test(r.todoReminderDate||'');
+ if(!r.todoReminderRef&&!wanted)return;
+ if(!owner||!valid()||!accountAllowed('Notre agenda'))throw Error('Agenda indisponible');
+ if(!r.todoReminderRef){r.todoReminderRef=uid();await mhSavePrivate()}
+ if(!valid())throw Error('Carnet changé');
+ const f=await c.call('/rest/v1/ma_bulle_foyers?select=id');if(!valid()||f.length!==1)throw Error('Foyer indisponible');
+ const path='/rest/v1/ma_bulle_agenda',where='?foyer_id=eq.'+encodeURIComponent(f[0].id)+'&auteur=eq.'+encodeURIComponent(owner)+'&prive=eq.true',marker=mhTodoMarker(r);
+ const found=await c.call(path+where+'&description=eq.'+encodeURIComponent(marker)+'&select=*');
+ if(!valid()||!Array.isArray(found)||found.length>1||found.some(x=>x.auteur!==owner||!x.prive||x.description!==marker))throw Error('Rappel lié à vérifier dans l’agenda');
+ const old=found[0],exact=old?path+where+'&id=eq.'+encodeURIComponent(old.id)+'&description=eq.'+encodeURIComponent(marker):null;
+ if(!wanted){
+  if(old){await c.call(exact,'DELETE');const left=await c.call(exact+'&select=id');if(!Array.isArray(left)||left.length)throw Error('Retrait du rappel non confirmé')}
+  if(!valid())throw Error('Carnet changé');delete r.todoReminderRef;delete r.todoAgendaId;delete r.todoReminderSyncPending;await mhSavePrivate();await agendaLoad();return
+ }
+ const start=new Date(r.todoReminderDate+'T00:00:00');if(!Number.isFinite(+start)||day(start)!==r.todoReminderDate)throw Error('Date de rappel invalide');
+ const data={titre:'📞 Rappel privé : prendre RDV',personne:r.person,categorie:'Santé',debut:start.toISOString(),fin:null,lieu:'',description:marker,recurrence:'none',journee_entiere:true,prive:true,rappel_veille:false,rappel_jour:true,couleur:agendaColors[r.person]||'#e9dff5'};
+ if(!valid())throw Error('Carnet changé');
+ let res=await c.call(old?exact:path,old?'PATCH':'POST',old?data:{...data,foyer_id:f[0].id},'return=representation'),out=Array.isArray(res)?res[0]:res;
+ if(!valid()||!out?.id||!out.prive||out.auteur!==owner||out.description!==marker)throw Error('Rappel non confirmé');
+ r.todoAgendaId=out.id;delete r.todoReminderSyncPending;await mhSavePrivate();await agendaLoad()
+}
+async function mhTodoDeleteRecord(r){
+ if(!confirm('Supprimer cette ligne ?'))return;
+ let origin=health,owner=mhTodoOwner();if(!origin?.records.includes(r))return;
+ let before={...r},old=origin.records;
+ try{
+  if(r.todoReminderRef){r.todoReminderDate='';r.todoReminderSyncPending=true;await mhSavePrivate();await mhTodoSyncAgenda(r,owner,origin)}
+  if(health!==origin||mhTodoOwner()!==owner)throw Error('Carnet changé');
+  origin.records=old.filter(x=>x!==r);await mhSavePrivate();render()
+ }catch(e){if(health===origin){origin.records=old;if(!r.todoReminderRef&&before.todoReminderRef){delete before.todoReminderRef;delete before.todoAgendaId;delete before.todoReminderSyncPending;before.todoReminderDate=''}Object.assign(r,before);try{await mhSavePrivate()}catch{}}
+ alert('Suppression non confirmée : '+e.message);render()}
+}
+
 function mhQuickEdit(r=null,person='',follow=null,openBooking=false){
   let m=$('modal');if(m.open)m.close();m.replaceChildren();let origin=health,owner=window.maBulleAgendaCloud?.user();
   el('h2',r?'Modifier mon suivi':'Ajouter un suivi santé',m);let f=el('form',null,m),inputs={};
@@ -1849,6 +1921,9 @@ function mhQuickEdit(r=null,person='',follow=null,openBooking=false){
   let specialty=field('specialty','Spécialiste / motif','text',r?.specialty||follow?.specialty||'');specialty.placeholder='Ex. Dentiste, psychomotricienne…';specialty.required=true;
   let status=field('status','Statut','select',r?.status||'À prévoir',[['À prévoir','À prendre'],['Planifié','Programmé'],['Effectué','Réalisé']]);
   let date=field('date','Date','date',r?.date||''),time=field('time','Heure (facultative)','time',r?.time||'');
+  let reminderWrap=el('div',null,f,'mh-todo-reminder-fields'),reminder=el('input',null,el('label','📅 Me rappeler de prendre rendez-vous le (facultatif)',reminderWrap));reminder.type='date';reminder.value=r?.todoReminderDate||'';
+  el('small','Le rendez-vous reste dans À faire même sans date. Si tu choisis une date, un rappel neutre sera ajouté à ton agenda privé, avec notification le jour choisi selon tes réglages Push.',reminderWrap);
+  if(r?.todoReminderSyncPending)el('small','⚠ Rappel agenda à vérifier. Enregistre pour réessayer.',f);
   let more=el('details',null,f);el('summary','Informations facultatives',more);
   for(let [k,label,type,val] of [['name','Nom du praticien','text',r?.name||follow?.name||''],['end','Date du prochain suivi','date',r?.end||''],['detail','Commentaire privé','textarea',r?.detail||'']]){
     let wrap=el('label',label,more),i=el(type==='textarea'?'textarea':'input',null,wrap);if(type!=='textarea')i.type=type;i.value=val;inputs[k]=i;
@@ -1858,7 +1933,7 @@ function mhQuickEdit(r=null,person='',follow=null,openBooking=false){
   let agendaOption=el('label',null,f,'mh-agenda-opt'),cb=el('input',null,agendaOption);cb.type='checkbox';el('span','Ajouter / actualiser aussi mon agenda privé',agendaOption);
   el('small','Seuls le prénom, la date, l’heure et le titre neutre « Rendez-vous privé » seront transmis. Le spécialiste et les notes restent dans le carnet.',agendaOption);
   let info=el('small','',f);info.setAttribute('role','status');
-  function toggle(){date.required=status.value==='Planifié'||status.value==='Effectué';agendaOption.hidden=status.value!=='Planifié';if(agendaOption.hidden)cb.checked=false;time.disabled=!date.value&&status.value==='À prévoir'}
+  function toggle(){date.required=status.value==='Planifié'||status.value==='Effectué';agendaOption.hidden=status.value!=='Planifié';reminderWrap.hidden=status.value!=='À prévoir';if(agendaOption.hidden)cb.checked=false;time.disabled=!date.value&&status.value==='À prévoir'}
   status.onchange=date.onchange=toggle;toggle();
   let actions=el('div',null,f,'actions'),saveBtn=el('button','Enregistrer',actions,'primary');saveBtn.type='submit';btn(actions,'Annuler',()=>m.close());
   f.onsubmit=async ev=>{
@@ -1869,11 +1944,17 @@ function mhQuickEdit(r=null,person='',follow=null,openBooking=false){
     if(v.bookingUrl&&!mhSafeBookingUrl(v.bookingUrl)){info.textContent='Utilise un lien de réservation commençant par http:// ou https://.';return}v.bookingUrl=mhSafeBookingUrl(v.bookingUrl);
     if(v.status!=='À prévoir'&&!v.date){info.textContent='Indique une date.';return}
     if(!v.date)v.time='';
+    v.todoReminderDate=v.status==='À prévoir'?reminder.value:'';
+    if(v.todoReminderDate&&v.todoReminderDate<day()&&v.todoReminderDate!==r?.todoReminderDate){info.textContent='Choisis une date de rappel aujourd’hui ou plus tard.';return}
     let target=r||{id:uid()},before=r?{...r}:null;
-    Object.assign(target,v);if(!r)health.records.push(target);
+    Object.assign(target,v);
+    if(v.todoReminderDate&&!target.todoReminderRef)target.todoReminderRef=uid();
+    if(target.todoReminderRef)target.todoReminderSyncPending=true;
+    if(!r)health.records.push(target);
     saveBtn.disabled=true;
     try{
       await mhSavePrivate();
+      if(target.todoReminderRef){try{await mhTodoSyncAgenda(target,owner,origin)}catch(err){alert('Suivi enregistré. Rappel agenda non confirmé : '+err.message+'. Rouvre la fiche et enregistre à nouveau pour réessayer.')}} 
       if(cb.checked&&v.status==='Planifié'){
         try{await mhPublishAgenda(target,owner);if(health===origin&&window.maBulleAgendaCloud?.user()===owner)await mhSavePrivate();else throw Error('Carnet fermé : lien non enregistré')}catch(err){alert('Suivi enregistré dans Santé. Agenda non confirmé : '+err.message+'. Vérifie ton agenda avant de réessayer.')}
       }else if(target.agendaId&&v.status!=='Planifié'){alert('Suivi enregistré. L’ancien rendez-vous de l’agenda reste inchangé ; modifie-le ou retire-le depuis l’agenda si nécessaire.')}
@@ -2186,7 +2267,7 @@ function mhOverviewNew(shell){
     }},
     {key:'todo',icon:'📞',label:'RDV à prendre',count:pendingCount,draw:todo=>{
       if(!pendingCount)el('p','Aucun rendez-vous à prendre.',todo,'mh-empty');
-      for(let r of pending)mhBookingRow(todo,r,r.specialty||r.name||'Spécialiste',r.status==='Planifié'?'Date à vérifier':'À planifier','',open=>mhQuickEdit(r,'',null,open));
+      for(let r of pending)mhBookingRow(todo,r,r.specialty||r.name||'Spécialiste',(r.status==='Planifié'?'Date à vérifier':'À planifier')+(r.todoReminderDate?' · Rappel '+fmt(r.todoReminderDate):'')+(r.todoReminderSyncPending?' · Agenda à vérifier':''),'',open=>mhQuickEdit(r,'',null,open));
       for(let r of follow)mhBookingRow(todo,r,r.specialty||r.name||'Suivi','Suivi prévu le '+fmt(r.end),'',open=>mhQuickEdit(null,r.person,r,open));
       for(let {r,p} of stockDue)mhBookingRow(todo,r,'Renouvellement · '+r.name,'Prendre rendez-vous · '+(p.last?'stock estimé jusqu’au '+fmt(p.last):'stock à vérifier'),'',open=>mhTreatmentEdit(r,open))
     }},
@@ -2564,6 +2645,7 @@ function rowsFor(date){let start=new Date(date+'T00:00:00');return mbWeekRows(st
 function unique(rows){let seen=new Set();return rows.filter(r=>{let k=JSON.stringify([r.id||'',r.titre,r.categorie,r.personne,+r.occ,+r.occEnd,r.description||'']);if(seen.has(k))return false;seen.add(k);return true})}
 function row(a,r){let time=r.journee_entiere?'':r.occ.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+' · ';let b=btn(a,time+r.titre+mbRdvMarkerSuffix(r),()=>agendaDetails(r));if(mbRdvMarkerHint(r))b.title=mbRdvMarkerHint(r);b.style.cssText='display:block;width:100%;text-align:left;margin:5px 0;white-space:normal';}
 let target=mode==='soir'?next(1):day(), rows=unique(rowsFor(target));
+if(accountAllowed('Courses')||accountAllowed('Santé')){let a=card('📝 À faire');a.classList.add('mb-ritual-main','mb-todo-home');let count=typeof window.mbTodoHomeDraw==='function'?window.mbTodoHomeDraw(a):mhTodoPrivateRow(a,true);countMobile(count,'À faire',a)}
 if(p.agenda&&accountAllowed('Notre agenda')){let a=card(mode==='soir'?'📅 Demain':'📅 Ma journée');let list=rows.filter(r=>!['Maison','Repas','Stocks'].includes(r.categorie));if(mobile&&mode!=='soir')list=list.filter(r=>r.journee_entiere||r.occEnd>=now||r.occ>=now);if(!list.length){if(mobile)el('small',mode==='soir'?'Aucun rendez-vous prévu ♡':'Aucun rendez-vous restant aujourd’hui ♡',a);else empty(a)}for(let r of list)row(a,r);if(mobile){a.classList.add('mb-ritual-main');countMobile(list.length,mode==='soir'?'Rendez-vous demain':'Rendez-vous à venir',a);mbRitualFold(a,[...a.querySelectorAll(':scope > button')],'Voir les '+(list.length-2)+' autres rendez-vous','agenda-'+mode,2);btn(a,'Voir tout mon agenda',()=>{active='Notre agenda';agendaView='day';agendaDate=new Date(target+'T12:00:00');render();window.scrollTo(0,0)},'mb-ritual-link')}}
 if(p.tasks&&accountAllowed('Maison')){let a=card('🌸 Mes petites missions');a.classList.add('mb-house-motivation');let list=houseDailyRows(accountView.name),done=houseDoneToday(accountView.name),goal=Math.min(3,done+list.length);let stars=el('div',null,a,'mb-mission-stars');stars.setAttribute('aria-hidden','true');for(let i=0;i<3;i++){let star=el('span',i<done?'★':'☆',stars);if(i<done)star.classList.add('lit')}let message=done>3?'🎉 Bravo, objectif atteint et du bonus !':goal===0?'🌷 Rien à faire aujourd’hui, profite !':done>=goal?'🎉 Bravo, objectif du jour atteint !':done===0?'Quelques petites missions pour aujourd’hui !':goal-done===1?'✨ Plus qu’une, tu y es presque !':'💪 C’est un bon début !';el('strong',message,a,'mb-mission-message');let pr=el('progress',null,a);pr.max=Math.max(1,goal);pr.value=Math.min(done,goal);pr.setAttribute('aria-label',done+' missions réalisées sur '+goal);houseAchievementText(a,accountView.name);for(let {r,t} of list){let line=el('div',null,a,'actions');let label=el('label',null,line);label.style.cssText='display:flex;align-items:center;gap:8px;margin:4px 0';let c=el('input',null,label);c.type='checkbox';c.style.width='auto';c.disabled=!houseCanWrite();el('span',t.name+' · '+r.name,label);c.onchange=()=>{c.checked=false;complete(r,t)};if(mode==='soir'&&p.report&&!c.disabled)btn(line,'Demain',()=>{if(confirm('Reporter cette tâche à demain ?')){t.date=next(1);window.save();ritual()}})}if(done>=goal&&houseMyRows().some(({t})=>due(t))){btn(a,'✨ J’ai encore de l’énergie',()=>{active='Maison';room=null;tab='personal';render();let d=[...document.querySelectorAll('#content details')].find(x=>x.querySelector('summary')?.textContent.includes('J’ai encore de l’énergie'));if(d){d.open=true;d.scrollIntoView({block:'nearest'})}})}if(mobile){a.classList.add('mb-ritual-main');countMobile(list.length,'Missions du jour',a)}}
 if(accountView.owner&&accountAllowed('Beauté')){
@@ -2583,12 +2665,12 @@ if(p.alerts){let alerts=unique(mbConnectedRows(agendaShift(new Date(new Date().s
 if(p.agenda&&accountAllowed('Notre agenda')){let a=card('🎒 À préparer pour demain');let list=unique(rowsFor(next(1))).filter(r=>['École','Sport','Sortie scolaire','Famille','Loisirs'].includes(r.categorie));if(!list.length)empty(a);for(let r of list){if(mode!=='soir')row(a,r);let d=r.id&&r.auteur===agendaUser?mbSchoolRead(r):{};if(d.gear||d.meal)el('p',r.titre+' · '+[d.gear,d.meal].filter(Boolean).join(' · '),a)}if(mode==='soir'&&list.length&&!a.querySelector('p'))el('small','Voir les rendez-vous de demain ci-dessus.',a)}
 // Préférences visuelles de l'accueil, isolées par compte et appareil.
 const homeKey='mabulle-home-layout-v1-'+user();
-const homeLabels={agenda:'Agenda',tasks:'Missions du jour',beauty:'Un moment pour moi',meal:'Repas',alerts:'Alertes',tomorrow:'À préparer pour demain'};
+const homeLabels={todo:'À faire',agenda:'Agenda',tasks:'Missions du jour',beauty:'Un moment pour moi',meal:'Repas',alerts:'Alertes',tomorrow:'À préparer pour demain'};
 const homeDefaults=Object.keys(homeLabels);
 let homePref={order:homeDefaults,hidden:[],color:'rose'};
-try{const saved=JSON.parse(localStorage.getItem(homeKey)||'null');if(saved){homePref.order=[...new Set([...(Array.isArray(saved.order)?saved.order:[]),...homeDefaults])].filter(x=>homeDefaults.includes(x));homePref.hidden=Array.isArray(saved.hidden)?saved.hidden.filter(x=>homeDefaults.includes(x)):[];homePref.color=['rose','vert','lilas','bleu'].includes(saved.color)?saved.color:'rose'}}catch(e){}
+try{const saved=JSON.parse(localStorage.getItem(homeKey)||'null');if(saved){homePref.order=[...new Set([...(Array.isArray(saved.order)?saved.order:[]),...homeDefaults])].filter(x=>homeDefaults.includes(x));if(!Array.isArray(saved.order)||!saved.order.includes('todo'))homePref.order=['todo',...homePref.order.filter(x=>x!=='todo')];homePref.hidden=Array.isArray(saved.hidden)?saved.hidden.filter(x=>homeDefaults.includes(x)):[];homePref.color=['rose','vert','lilas','bleu'].includes(saved.color)?saved.color:'rose'}}catch(e){}
 const homeCards=new Map();
-for(const a of [...grid.children]){const t=a.querySelector('h3')?.textContent||'';const id=t.includes('petites missions')?'tasks':t.includes('moment pour moi')?'beauty':t.includes('Repas')||t.includes('Menu')?'meal':t.includes('alertes')?'alerts':t.includes('préparer')?'tomorrow':t.includes('journée')||t.includes('Demain')?'agenda':null;if(id)homeCards.set(id,a)}
+for(const a of [...grid.children]){const t=a.querySelector('h3')?.textContent||'';const id=t==='📝 À faire'?'todo':t.includes('petites missions')?'tasks':t.includes('moment pour moi')?'beauty':t.includes('Repas')||t.includes('Menu')?'meal':t.includes('alertes')?'alerts':t.includes('préparer')?'tomorrow':t.includes('journée')||t.includes('Demain')?'agenda':null;if(id)homeCards.set(id,a)}
 for(const id of homePref.order){const a=homeCards.get(id);if(!a)continue;if(homePref.hidden.includes(id))a.remove();else grid.append(a)}
 mobileCounts=mobileCounts.filter(x=>x[2].isConnected);
 ritualBox.dataset.homeColor=homePref.color;
@@ -2609,6 +2691,7 @@ if(mobile){
  settings.open=!!mbRitualExpanded.get('settings');settings.ontoggle=()=>{if(settings.isConnected)mbRitualExpanded.set('settings',settings.open)};
 }
 }
+window.mbRefreshHomeTodo=()=>{if(active==='Accueil'&&!document.querySelector('dialog[open]'))ritual()};
 mbRitualMobile.addEventListener('change',()=>ritual());
 
 bell.onclick=()=>{if(!user()||!accountView)return;filter='Non lues';dlg.showModal();update();refresh()};setInterval(()=>{if(!user()||owner!==user()){cache={};owner=null;if(dlg.open)dlg.close();}update()},2000);setInterval(()=>{if(!document.hidden)refresh()},120000);setTimeout(refresh,4000);update();
@@ -3193,26 +3276,55 @@ body.mb-authenticated main.landing #nav .sign span {font-size:44px!important;lin
    let unassigned=byKey.get('')||[];if(unassigned.length){let p=el('section',null,layout,'mb-gift-unassigned');el('h3','À attribuer · '+unassigned.length,p);el('small','Tes anciennes idées sont conservées. Modifie-les pour choisir la personne.',p);for(let t of unassigned)giftItemRow(p,r,t)}
  }
 
+ function isTodoList(r){return !!r&&!r.supprime&&['a faire','choses a faire','to do','todo','liste a faire','liste des choses a faire'].includes(mhNorm(r.donnees?.name).replace(/\s+/g,' '))}
+ function openTodoList(r){selected=r?.id||null;active='Courses';render();window.scrollTo(0,0)}
+ async function toggleTodoItem(r,t,want,focus=true){
+   await action(async()=>{let fresh=current(r);if(!fresh)throw Error('Liste inaccessible.');let d=clone(fresh.donnees),item=d.items.find(x=>x.id===t.id);if(!item)throw Error('Élément introuvable.');if(!!item.done===want)return;item.done=want;await change(fresh,d,!!fresh.partenaire,false,focus)});if(!focus)window.mbRefreshHomeTodo?.()
+ }
+ function taskListRow(parent,r,t,compact=false){
+   let row=el('div',null,parent,compact?'mb-todo-home-row':'mb-list-row mb-task-list-row'),check=el('input',null,row);check.type='checkbox';check.checked=!!t.done;check.disabled=!writable()||!ready||busy||writing;check.setAttribute('aria-label',(t.done?'Rouvrir : ':'Terminer : ')+t.name);
+   check.onchange=()=>{let want=check.checked;check.checked=!!t.done;check.disabled=true;toggleTodoItem(r,t,want,!compact)};
+   let info=el('div',null,row,'mb-task-list-info'),nm=el('strong',t.name,info);if(t.done)nm.style.textDecoration='line-through';
+   const details=[t.qty,t.price,t.note].filter(Boolean).join(' · ');if(details)el('small',details,info);if(t.buffetSource==='buffet-v1')el('small','🍹 Buffet automatique',info);
+   if(writable()&&!compact){let edit=btn(row,'⋯',()=>editItem(r,t),'mb-task-list-icon');edit.setAttribute('aria-label','Modifier '+t.name);let del=btn(row,'×',()=>{if(confirm('Supprimer cet élément ?'))action(()=>{let fresh=current(r);if(!fresh)throw Error('Liste inaccessible.');let d=clone(fresh.donnees);d.items=d.items.filter(y=>y.id!==t.id);return change(fresh,d,!!fresh.partenaire)})},'mb-task-list-icon');del.setAttribute('aria-label','Supprimer '+t.name)}
+ }
+ window.mbTodoHomeDraw=parent=>{
+   stateReset();let count=0;if(allowed()){
+    if(!ready){el('small',busy?'Chargement des listes…':notice?'Listes à actualiser.':'Connexion aux listes…',parent);if(!busy)btn(parent,'Ouvrir les listes',()=>openTodoList(null),'mb-ritual-link')}
+    else {
+     const todo=rows.filter(isTodoList);let open=todo.flatMap(r=>r.donnees.items.filter(t=>!t.done).map(t=>({r,t})));count=open.length;
+     if(!todo.length){el('small','Crée une liste nommée « À faire » pour la retrouver ici.',parent);btn(parent,'Ouvrir les listes',()=>openTodoList(null),'mb-ritual-link')}
+     else{
+      if(!open.length)el('small','Toutes les tâches de la liste sont cochées ♡',parent);
+      for(let {r,t} of open.slice(0,5))taskListRow(parent,r,t,true);
+      for(let r of todo){let n=r.donnees.items.filter(x=>!x.done).length;let line=el('div',null,parent,'mb-todo-home-links');btn(line,'Voir '+r.donnees.name+' ('+n+')',()=>openTodoList(r),'mb-ritual-link');if(writable())btn(line,'＋ Ajouter',()=>editItem(r),'mb-todo-add-link')}
+     }
+    }
+   }
+   count+=mhTodoPrivateRow(parent,true);return count
+ };
  shoppingPage=function(p){
    stateReset();let root=el('section',null,p,'mb-lists');if(selected==='groceries'){btn(root,'← Mes listes',()=>{selected=null;render()});original(root);return}
    let r=rows.find(x=>x.id===selected&&!x.supprime),d=r?.donnees;
    if(r&&ready){
      btn(root,'← Mes listes',()=>{selected=null;render()});el('h2',(d.icon||'📝')+' '+d.name,root);
      el('p',r.partenaire?'👥 Partagée · Katell et Romain':'🔒 Privée · mon compte',root,'mb-list-note');cloudPanel(root);
-     let n=d.items.filter(t=>t.done).length;el('p',n+' / '+d.items.length+(giftMode(d)?' cadeaux achetés':' éléments'),root);let pr=el('progress',null,root);pr.max=d.items.length||1;pr.value=n;
+     let n=d.items.filter(t=>t.done).length;
+     let stat=el('div',null,root,'mb-list-progress');el('strong',n+' / '+d.items.length+(giftMode(d)?' cadeaux achetés':' éléments terminés'),stat);let pr=el('progress',null,stat);pr.max=d.items.length||1;pr.value=n;pr.setAttribute('aria-label',n+' sur '+d.items.length+' terminés');
      if(giftMode(d)){
        giftPage(root,r);
        if(writable()){let det=el('details',null,root,'mb-gift-manage');el('summary','Gérer cette liste',det);let tools=el('div',null,det,'mb-list-tools');btn(tools,'Modifier la liste',()=>editList(r));btn(tools,'Dupliquer',()=>action(async()=>{let x=clone(d);x.name=(x.name+' (copie)').slice(0,200);x.giftMode=true;await change(null,x,false)}));if(own(r))btn(tools,'Supprimer',()=>{if(confirm('Supprimer cette liste ? Elle restera dans ton historique distant.'))action(()=>change(r,d,false,true))})}
        return
      }
-     if(writable()){let tools=el('div',null,root,'mb-list-tools');btn(tools,'+ Ajouter',()=>editItem(r),'primary');btn(tools,'Modifier',()=>editList(r));btn(tools,'Dupliquer',()=>action(async()=>{let x=clone(d);x.name=(x.name+' (copie)').slice(0,200);await change(null,x,false)}));if(own(r))btn(tools,'Supprimer',()=>{if(confirm('Supprimer cette liste ? Elle restera dans ton historique distant.'))action(()=>change(r,d,false,true))})}
-     if(!d.items.length)el('p','Aucun élément pour le moment.',root,'mb-list-note');
-     for(let t of d.items){
-       let row=el('div',null,root,'mb-list-row'),check=el('input',null,row);check.type='checkbox';check.checked=!!t.done;check.disabled=!writable();check.setAttribute('aria-label',t.name);
-       check.onchange=()=>{let checked=check.checked;check.checked=!!t.done;action(()=>{let next=clone(d);next.items.find(y=>y.id===t.id).done=checked;return change(r,next,!!r.partenaire)})};
-       let info=el('div',null,row),nm=el('strong',t.name,info);if(t.done)nm.style.textDecoration='line-through';el('small',[t.qty,t.price,t.note].filter(Boolean).join(' · '),info);if(t.buffetSource==='buffet-v1')el('small','🍹 Buffet automatique',info);
-       if(writable()){btn(row,'⋯',()=>editItem(r,t));btn(row,'×',()=>{if(confirm('Supprimer cet élément ?'))action(()=>{let next=clone(d);next.items=next.items.filter(y=>y.id!==t.id);return change(r,next,!!r.partenaire)})})}
+     if(writable()){
+       let top=el('div',null,root,'mb-task-list-top');btn(top,'＋ Ajouter un élément',()=>editItem(r),'primary');
+       let det=el('details',null,top,'mb-task-list-manage');el('summary','⚙ Gérer la liste',det);let tools=el('div',null,det,'mb-list-tools');btn(tools,'Modifier',()=>editList(r));btn(tools,'Dupliquer',()=>action(async()=>{let x=clone(d);x.name=(x.name+' (copie)').slice(0,200);await change(null,x,false)}));if(own(r))btn(tools,'Supprimer',()=>{if(confirm('Supprimer cette liste ? Elle restera dans ton historique distant.'))action(()=>change(r,d,false,true))})
      }
+     let open=d.items.filter(t=>!t.done),done=d.items.filter(t=>t.done);
+     let items=el('div',null,root,'mb-task-list-items');if(!open.length)el('p',done.length?'Tout est terminé ♡':'Aucun élément pour le moment.',items,'mb-list-note');
+     for(let t of open)taskListRow(items,r,t);
+     if(done.length){let det=el('details',null,root,'mb-task-list-completed');el('summary','✓ Terminés ('+done.length+')',det);for(let t of done)taskListRow(det,r,t)}
+     if(isTodoList(r)&&accountAllowed('Santé')){let priv=el('section',null,root,'mb-task-list-private');el('h3','🔒 Mes rappels personnels',priv);mhTodoPrivateRow(priv,true)}
      return
    }
    selected=null;el('h2','🌿 Mes listes ♡',root);cloudPanel(root);
@@ -3232,7 +3344,7 @@ body.mb-authenticated main.landing #nav .sign span {font-size:44px!important;lin
  const tick=()=>{stateReset();if(allowed())refresh(false);if(wantRefresh&&active==='Courses'&&!document.querySelector('dialog[open]')&&!document.activeElement?.matches('input,textarea,select')){wantRefresh=false;render()}};
  setInterval(tick,12000);setTimeout(tick,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden){stateReset();refresh(true)}});window.addEventListener('online',()=>refresh(true));
  document.addEventListener('focusout',()=>{if(wantRefresh)setTimeout(()=>{if(wantRefresh&&!document.querySelector('dialog[open]')&&!document.activeElement?.matches('input,textarea,select')){wantRefresh=false;safeRender()}},100)});
- $('modal').addEventListener('close',()=>{if(active==='Courses'&&wantRefresh){wantRefresh=false;render()}});
+ $('modal').addEventListener('close',()=>{if(active==='Courses'&&wantRefresh){wantRefresh=false;render()}else if(active==='Accueil')window.mbRefreshHomeTodo?.()});
 })();
 </script><style>.mb-list-cloud{background:#fff;border:1px solid #e8d4df;border-radius:13px;padding:9px;margin:9px 0}.mb-list-cloud-head{display:flex;align-items:center;gap:7px;justify-content:space-between}.mb-list-cloud-head small{flex:1;overflow-wrap:anywhere}.mb-list-refresh{flex:none!important;min-height:32px!important;padding:4px 10px!important}.mb-list-cloud details{margin:6px 0 0;padding:5px;border:0;background:#fff}.mb-list-cloud details>summary{font-size:12px;color:#866079;cursor:pointer}.mb-list-cloud details button{font-size:12px!important;margin:4px 0}.mb-list-migration{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-top:8px}.mb-list-migration span{width:100%;font-size:13px}.mb-list-migration button{font-size:12px!important;flex:1}</style><style id="mb-events-v2">/* Ma Bulle — organisateur de fêtes, mobile d'abord */
 .mbe-page{--mbe-ink:#543543;--mbe-accent:#a15473;--mbe-line:#ead6df;color:var(--mbe-ink);max-width:980px;margin:auto;padding:6px;display:grid;gap:12px}
@@ -4040,6 +4152,33 @@ body.mb-authenticated main.landing #nav .sign span {font-size:44px!important;lin
 .mh-antecedent-family-fields{display:grid;gap:6px;padding:9px;border:1px solid #e6d9df;background:#faf5fa;border-radius:12px}
 .mh-antecedent-family-fields[hidden]{display:none!important}
 .mh-antecedent-feedback:not(:empty){display:block;color:#9e4b59;padding:5px 0}
+</style>
+
+<style id="mb-todo-home-and-list">
+.mb-lists{width:100%;min-width:0;box-sizing:border-box}
+.mb-list-progress{display:grid;gap:6px;margin:12px 0;font-size:13px;color:#846271}
+.mb-list-progress progress{width:100%!important;height:9px;accent-color:#ad6083}
+.mb-task-list-top{display:grid;gap:7px;margin:10px 0}
+.mb-task-list-top>button{margin:0!important;width:100%!important}
+.mb-task-list-manage,.mb-task-list-completed{border:1px solid #e8d8e0;border-radius:12px;padding:8px 10px;background:#fff;margin:3px 0}
+.mb-task-list-manage summary,.mb-task-list-completed summary{font-size:13px;color:#805b6e;cursor:pointer;font-weight:600}
+.mb-task-list-items{display:grid;gap:6px;min-width:0}
+.mb-list-row.mb-task-list-row,.mb-todo-home-row{display:flex!important;align-items:center!important;gap:8px!important;min-width:0!important;width:100%!important;max-width:100%!important;box-sizing:border-box!important;padding:9px!important;border:1px solid #eadce2!important;border-radius:11px;background:#fff;margin:0!important}
+.mb-list-row.mb-task-list-row>input[type=checkbox],#mb-ritual .mb-todo-home-row>input[type=checkbox]{appearance:auto;width:20px!important;height:20px!important;min-width:20px!important;max-width:20px!important;min-height:20px!important;max-height:20px!important;flex:0 0 20px!important;padding:0!important;margin:0!important;accent-color:#a85c80;align-self:center}
+.mb-task-list-row>.mb-task-list-info,.mb-todo-home-row>.mb-task-list-info{flex:1 1 0%!important;min-width:0!important;max-width:100%;display:grid;gap:3px;white-space:normal!important;overflow-wrap:anywhere!important;text-align:left!important}
+.mb-task-list-info strong{font-size:14px;line-height:1.35;color:#604452;word-break:normal;overflow-wrap:anywhere}
+.mb-task-list-info small{color:#8a6c7d;font-size:12px;line-height:1.3}
+.mb-task-list-row>.mb-task-list-icon{width:33px!important;height:36px!important;min-width:33px!important;max-width:33px!important;min-height:36px!important;flex:0 0 33px!important;margin:0!important;padding:0!important;font-size:17px!important;color:#80576b;background:#faf4f7;border:1px solid #e7d8df}
+.mb-task-list-completed .mb-task-list-row{margin-top:5px!important;opacity:.78}
+.mb-task-list-private{margin:12px 0 0;padding:9px;border-radius:13px;background:#f6edf3;border:1px solid #e7d9e3}
+.mb-task-list-private h3{margin:0 0 6px!important;font-size:14px!important;color:#81546a}
+.mb-todo-health-row{display:flex!important;align-items:center;gap:8px;text-align:left!important;width:100%!important;min-width:0!important;padding:8px!important;margin:5px 0 0!important;border-radius:10px!important;border:1px solid #e7d4e0!important;background:#f6edf4!important;color:#704b63!important;white-space:normal!important;box-shadow:none!important}
+.mb-todo-health-info{flex:1;min-width:0;display:grid;gap:2px}.mb-todo-health-info small{font-size:11px!important;color:#8a687b}
+.mb-todo-home .mb-todo-home-row{margin:5px 0!important}
+.mb-todo-home-links{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.mb-todo-home-links button{min-height:34px!important;font-size:12px!important;margin:2px 0!important;padding:6px 8px!important}
+.mh-todo-reminder-fields{display:grid;gap:4px;padding:9px;background:#f5edf3;border:1px solid #e6d5e0;border-radius:11px}
+.mh-todo-reminder-fields[hidden]{display:none!important}.mh-todo-reminder-fields small{font-size:12px;color:#815c71}
 </style>
 
 <style id="mb-moon-style">
