@@ -1182,11 +1182,11 @@ function accountGreeting(){let p=$('account-greeting');if(!p){p=el('div',null,$(
 let admState={user:null,row:null,busy:false,error:''},admMode='personal',admFilter='Tous';
 async function admAction(mode,change){if(admState.busy)return;admState.busy=true;try{let {c,u,id}=await commonContext(),path='/rest/v1/ma_bulle_administratif?foyer_id=eq.'+id;let row=(await c.call(path+'&select=donnees,version'))[0];if(c.user()!==u)throw Error('Compte modifié');if(mode==='init'){if(row)throw Error('Espace déjà initialisé. Actualise.');await c.call('/rest/v1/ma_bulle_administratif','POST',{foyer_id:id,donnees:{items:[]},version:1});}else if(mode==='edit'){if(!row||admState.user!==u||row.version!==admState.row?.version)throw Error('Données modifiées ailleurs. Actualise.');let d=JSON.parse(JSON.stringify(row.donnees));change(d);localStorage.setItem('mabulle-administratif-secours-'+u,JSON.stringify(row.donnees));await c.call(path+'&version=eq.'+row.version,'PATCH',{donnees:d,version:Number(row.version)+1,updated_at:new Date().toISOString()});let check=(await c.call(path+'&select=donnees,version'))[0];if(!check||houseCanonical(check.donnees)!==houseCanonical(d))throw Error('Modification non confirmée. Actualise.');}let result=mode==='load'?row:(await c.call(path+'&select=donnees,version'))[0];if(c.user()!==u)throw Error('Compte modifié');if(result&&!Array.isArray(result.donnees?.items))throw Error('Données invalides');admState.user=u;admState.row=result||null;admState.error='';}catch(e){admState.error=e.message;}finally{admState.busy=false;if(active==='Administratif')render();}}
 
-function mbContactForm(v,save,remove,back,extraFields=[]){
- let m=$('modal');m.replaceChildren();el('h2','📇 Fiche contact',m);let f=el('form',null,m),inputs={};
+function mbContactForm(v,save,remove,back,extraFields=[],withPhoto=false){
+ let m=$('modal');m.replaceChildren();el('h2',withPhoto?'📇 Fiche spécialiste':'📇 Fiche contact',m);let f=el('form',null,m),inputs={};let photoPicker=withPhoto?mhPractitionerPhotoPicker(f,v?.photo):null;
  for(let [k,l,t] of [['organisme','Organisme / Entreprise','text'],['contact','Contact','text'],['telephone','Numéro de téléphone','tel'],['email','Adresse mail','email'],['horaires','Horaires (facultatif)','text'],...extraFields,['notes','Notes','textarea']]){let lab=el('label',l,f),i=el(t==='textarea'?'textarea':'input',null,lab);if(t!=='textarea')i.type=t;i.value=v?.[k]||'';i.required=k==='organisme';inputs[k]=i;}
  let files=[...(v?.pieces||[])],area=el('div',null,f);el('h3','Pièces jointes',f);let list=el('div',null,f);function draw(){list.replaceChildren();for(let x of files){let row=el('div',null,list,'actions');el('span',x.nom,row);btn(row,'Ouvrir',()=>{let a=document.createElement('a');a.href=x.data;a.download=x.nom;a.click()});btn(row,'Retirer',()=>{files=files.filter(y=>y!==x);draw()})}}draw();let inp=el('input',null,f);inp.type='file';inp.multiple=true;inp.accept='image/*,application/pdf';el('small','Photos et PDF · 1 Mo par fichier, 2 Mo au total par fiche. Les pièces restent sur cet appareil.',f);let busy=false;inp.onchange=async()=>{busy=true;try{for(let file of inp.files){if(!/^(image\/(jpeg|png|webp|gif|heic|heif)|application\/pdf)$/.test(file.type)||file.size>1048576||files.reduce((n,x)=>n+x.size,0)+file.size>2097152){alert('Fichier non accepté ou trop volumineux : '+file.name);continue}let data=await new Promise((ok,no)=>{let r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(file)});files.push({nom:file.name,size:file.size,data});}draw()}catch(e){alert('Lecture impossible')}finally{busy=false;inp.value=''}};
- let b=el('button','Enregistrer',f,'primary');b.type='submit';btn(f,'Annuler',()=>{m.close();if(back)back()});f.onsubmit=async e=>{e.preventDefault();if(busy)return;b.disabled=true;try{await save({...v,...Object.fromEntries(Object.entries(inputs).map(([k,i])=>[k,i.value.trim()])),id:v?.id||uid(),pieces:files});m.close();if(back)back();else render()}catch(e){alert('Enregistrement impossible : '+e.message)}finally{b.disabled=false}};m.showModal();}
+ let b=el('button','Enregistrer',f,'primary');b.type='submit';btn(f,'Annuler',()=>{m.close();if(back)back()});f.onsubmit=async e=>{e.preventDefault();if(busy||photoPicker?.busy())return;b.disabled=true;try{await save({...v,...Object.fromEntries(Object.entries(inputs).map(([k,i])=>[k,i.value.trim()])),id:v?.id||uid(),pieces:files,...(photoPicker?{photo:photoPicker.value()}:{})});m.close();if(back)back();else render()}catch(e){alert('Enregistrement impossible : '+e.message)}finally{b.disabled=false}};m.showModal();}
 function mbContactCard(p,v,edit,remove){let a=el('article',null,p);el('h3',v.organisme||'Contact',a);if(v.contact)el('p',v.contact,a);let row=el('div',null,a,'actions');if(v.telephone){let l=el('a','📞 '+v.telephone,row);l.href='tel:'+v.telephone.replace(/[^+0-9]/g,'')}if(v.email){let l=el('a','✉ '+v.email,row);l.href='mailto:'+encodeURIComponent(v.email)}btn(row,'Ouvrir / modifier',edit);if(remove)btn(row,'Supprimer',remove);return a;}
 function mbContactDirectory(p,module){let u=window.maBulleAgendaCloud?.user();if(!u)return;let key='mb-contacts-local-v1-'+u+'-'+module;let box=el('details',null,p);el('summary','📇 Mes contacts',box);el('small','Annuaire personnel sur cet appareil, non synchronisé. Ne pas déposer de documents sensibles.',box);let q=el('input',null,box);q.placeholder='Rechercher un contact';let list=el('div',null,box);function draw(){list.replaceChildren();let rows=read(key,[]);for(let v of rows.filter(x=>((x.organisme||'')+' '+(x.contact||'')).toLowerCase().includes(q.value.toLowerCase())))mbContactCard(list,v,()=>edit(v),()=>{if(confirm('Supprimer ce contact ?')){localStorage.setItem(key,JSON.stringify(read(key,[]).filter(x=>x.id!==v.id)));draw()}})}function edit(v){mbContactForm(v,x=>{let rows=read(key,[]);localStorage.setItem(key,JSON.stringify(v?rows.map(y=>y.id===v.id?x:y):[...rows,x]))},null,draw)}btn(box,'+ Ajouter un contact',()=>edit(null),'primary');q.oninput=draw;draw();}
 
@@ -1421,6 +1421,57 @@ function mhSavePrivate(){
   let task=hqueue.catch(()=>{}).then(async()=>{let iv=crypto.getRandomValues(new Uint8Array(12)),ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,enc.encode(snapshot));localStorage.setItem(hk,JSON.stringify({salt:b64(salt),iv:b64(iv),data:b64(ct)}))});
   hqueue=task.catch(()=>{});return task
 }
+// Portraits privés des praticiens : vignettes locales, jamais des URL distantes.
+function mhPractitionerPhoto(value){
+ return typeof value==='string'&&/^data:image\/(?:jpeg|jpg|png|webp|avif|gif);base64,[A-Za-z0-9+/=]+$/i.test(value)?value:''
+}
+function mhPractitionerAvatar(parent,r,large=false){
+ const wrap=el('span',null,parent,large?'mh-practitioner-avatar mh-practitioner-avatar-large':'mh-practitioner-avatar'),photo=mhPractitionerPhoto(r?.photo);
+ if(photo){
+   const im=el('img',null,wrap);im.src=photo;im.alt='';im.loading='lazy';
+   im.onerror=()=>{wrap.replaceChildren();el('span','👤',wrap)}
+ }else el('span','👤',wrap);
+ return wrap
+}
+async function mhCompressPractitionerPhoto(file){
+ if(!file||file.size>20000000)throw Error('Choisis une image de moins de 20 Mo.');
+ if(file.type&&!/^image\/(?:jpeg|jpg|png|webp|gif|avif|heic|heif)$/i.test(file.type))throw Error('Choisis une photo JPG, PNG ou WEBP.');
+ const url=URL.createObjectURL(file);
+ try{
+   const img=new Image();img.src=url;await img.decode();
+   if(!img.naturalWidth||!img.naturalHeight)throw Error('Image vide');
+   const scale=Math.min(1,360/Math.max(img.naturalWidth,img.naturalHeight)),canvas=document.createElement('canvas');
+   canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
+   const ctx=canvas.getContext('2d');if(!ctx)throw Error('Image non disponible');
+   ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);
+   for(const q of [.8,.65,.5,.35]){
+     const pic=canvas.toDataURL('image/jpeg',q);if(pic.length<=60000&&mhPractitionerPhoto(pic))return pic
+   }
+   throw Error('Image trop complexe')
+ }catch(e){throw Error('Photo impossible à préparer. Essaie une image JPG, PNG ou WEBP.')}
+ finally{URL.revokeObjectURL(url)}
+}
+function mhPractitionerPhotoPicker(f,initial){
+ const box=el('section',null,f,'mh-practitioner-photo-box');let photo=mhPractitionerPhoto(initial),working=false;
+ const head=el('div',null,box,'mh-practitioner-photo-head'),preview=el('div',null,head,'mh-practitioner-preview'),controls=el('div',null,head,'mh-practitioner-photo-controls');
+ el('strong','Photo du spécialiste',controls);
+ const input=el('input',null,controls);input.type='file';input.accept='image/jpeg,image/png,image/webp,image/gif,image/avif,image/heic,image/heif';input.hidden=true;
+ const choose=btn(controls,photo?'Remplacer la photo':'Ajouter une photo',()=>input.click(),'mh-practitioner-photo-button');
+ const remove=btn(controls,'Retirer',()=>{if(working)return;photo='';status.textContent='Photo retirée à l’enregistrement.';draw()},'mh-practitioner-photo-button');
+ const status=el('small','La photo reste dans ton carnet de santé privé.',box);status.setAttribute('role','status');
+ function draw(){
+   preview.replaceChildren();mhPractitionerAvatar(preview,{photo},true);choose.textContent=photo?'Remplacer la photo':'Ajouter une photo';remove.hidden=!photo
+ }
+ input.onchange=async()=>{
+   const file=input.files?.[0];if(!file||working)return;
+   working=true;choose.disabled=remove.disabled=true;status.textContent='Préparation de la photo…';
+   try{photo=await mhCompressPractitionerPhoto(file);status.textContent='Photo prête à enregistrer.';draw()}
+   catch(e){status.textContent=e.message||'Photo impossible à ouvrir.'}
+   finally{working=false;choose.disabled=remove.disabled=false;input.value=''}
+ };
+ draw();return {value:()=>photo,busy:()=>working}
+}
+
 // Les liens de réservation restent dans le carnet de santé privé.
 function mhSafeBookingUrl(value){
  const raw=String(value||'').trim();if(!raw)return '';
@@ -1456,8 +1507,9 @@ function mhBookingLink(parent,url,label,css='mh-booking-action'){
 }
 function mhBookingRow(parent,r,title,sub,source,edit){
  const row=el('div',null,parent,'mh-booking-row');
- mhCardRow(row,r.person||'Personne à préciser',title,sub,source,()=>edit(false));
+ const card=mhCardRow(row,r.person||'Personne à préciser',title,sub,source,()=>edit(false));
  const b=mhBookingData(r);
+ if(mhPractitionerPhoto(b.practitioner?.photo)){let portrait=mhPractitionerAvatar(card,b.practitioner);portrait.title=mhPractitionerTitle(b.practitioner);let arrow=card.querySelector('.mh-arrow');if(arrow)arrow.before(portrait)}
  if(b.url){mhBookingLink(row,b.url,'Prendre RDV ↗');return}
  if(b.tel){const a=el('a','Appeler',row,'mh-booking-action');a.href='tel:'+b.tel;a.setAttribute('aria-label','Appeler le praticien');return}
  btn(row,'＋ Lien',()=>edit(true),'mh-booking-action mh-booking-missing')
@@ -1491,6 +1543,10 @@ function mhBookingFields(parent,record,inputs,treatment=false,openBooking=false)
 }
 function mhPractitionerCard(p,r,edit,remove){
  const card=mbContactCard(p,{...r,organisme:r.organisme||r.name},edit,remove);
+ card.classList.add('mh-practitioner-card');
+ const heading=card.querySelector('h3'),contact=card.querySelector('p');
+ const head=el('div',null,null,'mh-practitioner-card-head');mhPractitionerAvatar(head,r,true);
+ const info=el('div',null,head,'mh-practitioner-card-info');if(heading)info.append(heading);if(r.specialty)el('small',r.specialty,info);if(contact)info.append(contact);card.prepend(head);
  const url=mhPractitionerUrl(r);if(url)mhBookingLink(card.querySelector('.actions')||card,url,'Prendre RDV ↗');
 }
 function mhPractitionerEdit(r){
@@ -1503,7 +1559,7 @@ function mhPractitionerEdit(r){
    let before=r?{...r}:null;
    if(r)Object.assign(r,x);else origin.practitioners.push(x);
    try{await mhSavePrivate()}catch(e){if(r){for(let k of Object.keys(r))delete r[k];Object.assign(r,before)}else origin.practitioners=origin.practitioners.filter(p=>p!==x);throw e}
- },null,null,[['specialty','Spécialité','text'],['bookingUrl','Lien direct de prise de rendez-vous','url']])
+ },null,null,[['specialty','Spécialité','text'],['bookingUrl','Lien direct de prise de rendez-vous','url']],true)
 }
 
 function mhQuickEdit(r=null,person='',follow=null,openBooking=false){
@@ -3666,6 +3722,24 @@ body.mb-authenticated main.landing #nav .sign span {font-size:44px!important;lin
 .mh-booking-fields label{margin-top:7px}
 .mh-booking-preview{display:flex;gap:5px;margin-top:8px}.mh-booking-preview:empty{display:none}
 @media(max-width:350px){.mh-booking-row>.mh-booking-action{max-width:71px;padding:5px!important;font-size:11px!important}}
+
+/* Portraits des spécialistes, dans la fiche et les actions de réservation. */
+.mh-practitioner-avatar{display:inline-grid;place-items:center;flex:0 0 29px;width:29px;height:29px;overflow:hidden;border:1px solid #e6d9df;background:#f3e5ee;border-radius:50%;font-size:15px;box-sizing:border-box}
+.mh-practitioner-avatar img{display:block;width:100%;height:100%;object-fit:cover}
+.mh-practitioner-avatar-large{width:53px;height:53px;flex-basis:53px;font-size:26px}
+.mh-practitioner-card-head,.mh-practitioner-photo-head{display:flex;align-items:center;gap:12px;min-width:0}
+.mh-practitioner-card-info{min-width:0;flex:1;overflow-wrap:anywhere;display:grid;gap:2px}
+.mh-practitioner-card-info h3,.mh-practitioner-card-info p{margin:0!important}
+.mh-practitioner-card-info small{color:#816776}
+.mh-practitioner-photo-box{padding:10px;border:1px solid #e6d9df;border-radius:12px;background:#faf5fa;display:grid;gap:7px;min-width:0}
+.mh-practitioner-preview{flex:0 0 72px}
+.mh-practitioner-preview .mh-practitioner-avatar-large{width:72px;height:72px}
+.mh-practitioner-photo-controls{display:flex;flex-wrap:wrap;gap:5px;flex:1;min-width:0}
+.mh-practitioner-photo-controls strong{width:100%;color:#79566a}
+.mh-practitioner-photo-button{min-height:36px;font-size:13px!important;margin:0!important;padding:7px 9px!important}
+.mh-practitioner-photo-controls [hidden]{display:none!important}
+.mh-booking-row .mh-practitioner-avatar{width:27px;height:27px;flex-basis:27px}
+@media(max-width:350px){.mh-booking-row .mh-practitioner-avatar{width:24px;height:24px;flex-basis:24px}.mh-booking-row .mh-arrow{display:none}}
 
 </style>
 
