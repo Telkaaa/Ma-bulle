@@ -957,7 +957,7 @@ function mbRdvHasNote(r){
  const u=window.maBulleAgendaCloud?.user();
  if(!u||agendaUser!==u||!r?.id||r.automatic||r.localOverlay||r.prive&&r.auteur!==u)return false;
  const note=typeof r.description==='string'?r.description.trim():'';
- return !!note&&!['Ma Bulle • Planning habituel','Ma Bulle • Exception travail','Ma Bulle • Rendez-vous privé'].includes(note)
+ return !!note&&!mhTreatmentAgendaMarker(r)&&!note.startsWith('Ma Bulle • Rappel privé ')&&!['Ma Bulle • Planning habituel','Ma Bulle • Exception travail','Ma Bulle • Rendez-vous privé'].includes(note)
 }
 function mbRdvMarkerSuffix(r){return (mbRdvHasNote(r)?' 📝':'')+(mbRdvHasMarker(r)?' 📎':'')}
 function mbRdvMarkerHint(r){return [mbRdvHasNote(r)?'Note à consulter':'',mbRdvHasMarker(r)?'Pièce jointe disponible':''].filter(Boolean).join(' · ')}
@@ -1045,7 +1045,7 @@ function mbAgendaRepeatLabel(r){
  const names={daily:'Chaque jour',weekly:'Chaque semaine',biweekly:'Toutes les 2 semaines',monthly:'Chaque mois',yearly:'Chaque année'};
  return [names[mbAgendaRepeatChoice(r)],r?.hors_vacances_scolaires&&r.recurrence!=='none'?'Hors vacances scolaires · Zone B':''].filter(Boolean).join(' · ')
 }
-function mbAgendaOccurrenceAllowed(r,d){return !(r.hors_vacances_scolaires===true&&r.recurrence&&r.recurrence!=='none'&&mbSchoolIsVacation(mbSchoolCivil(d.toISOString()))===true)}
+function mbAgendaOccurrenceAllowed(r,d){let marker=mhTreatmentAgendaMarker(r);if(marker)return mhTreatmentAgendaAllowed(marker,mbSchoolCivil(d.toISOString()));return !(r.hors_vacances_scolaires===true&&r.recurrence&&r.recurrence!=='none'&&mbSchoolIsVacation(mbSchoolCivil(d.toISOString()))===true)}
 
 function agendaOccurrences(start,end){let out=[];for(let r of agendaRows){if(agendaFilter&&r.personne!==agendaFilter||agendaCat&&r.categorie!==agendaCat)continue;let orig=new Date(r.debut),duration=r.fin?new Date(r.fin)-orig:0;let d=new Date(orig);for(let i=0;i<20000&&d<end;i++){let finish=new Date(+d+duration);if(finish>=start&&mbAgendaOccurrenceAllowed(r,d))out.push({...r,occ:new Date(d),occEnd:finish});if(!r.recurrence||r.recurrence==='none')break;if(r.recurrence==='daily')d=agendaShift(d,1);else if(r.recurrence==='weekly')d=agendaShift(d,Number(r.recurrence_interval)===2?14:7);else if(['monthly','yearly'].includes(r.recurrence)){let step=r.recurrence==='monthly'?1:12;let x=new Date(orig);x.setDate(1);x.setMonth(x.getMonth()+(i+1)*step);let last=new Date(x.getFullYear(),x.getMonth()+1,0).getDate();x.setDate(Math.min(orig.getDate(),last));d=x;}else break;}}const work=r=>r.description==='Ma Bulle • Planning habituel'||r.description==='Ma Bulle • Exception travail';out=out.filter(r=>!work(r)||mbWorkVisible).filter(r=>r.description!=='Ma Bulle • Planning habituel'||!agendaRows.some(x=>x.personne===r.personne&&((x.description==='Ma Bulle • Exception travail'&&day(new Date(x.debut))===day(r.occ))||(['Congés','RTT'].includes(x.categorie)&&x.description!=='Ma Bulle • Planning habituel'&&day(new Date(x.debut))<=day(r.occ)&&day(new Date(x.fin||x.debut))>=day(r.occ)))));return out.concat(agendaAutomatic(start,end),agendaLocal(start,end)).sort((a,b)=>a.occ-b.occ);}
 const mbRdvAttachmentCategory='Pièce jointe rendez-vous';
@@ -1077,7 +1077,7 @@ function mbRdvAttachmentPanel(m,r){
  load();
 }
 function agendaEdit(r,date){let m=$('modal');m.replaceChildren();el('h2',r?'Modifier le rendez-vous':'Nouveau rendez-vous',m);let f=el('form',null,m),v={};function field(k,l,type,value,opts){let i=el(opts?'select':'input',null,el('label',l,f));if(opts)opts.forEach(([a,b])=>{el('option',b,i).value=a});else i.type=type;i.value=value??'';v[k]=i;return i;}let local=d=>day(d)+'T'+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');field('titre','Titre','text',r?.titre).required=true;field('debut','Début','datetime-local',r?local(new Date(r.debut)):day(date||agendaDate)+'T09:00').required=true;field('fin','Fin facultative','datetime-local',r?.fin?local(new Date(r.fin)):'');field('personne','Personne','',r?.personne||'Toute la famille',Object.keys(agendaColors).map(x=>[x,x]));field('categorie','Catégorie','',r?.categorie||'Famille',agendaCategories.map(x=>[x,x]));field('lieu','Lieu','text',r?.lieu);field('description','Notes','text',r?.description);let repeat=field('recurrence','Répétition','',mbAgendaRepeatChoice(r),[['none','Jamais'],['daily','Chaque jour'],['weekly','Chaque semaine'],['biweekly','Toutes les 2 semaines'],['monthly','Chaque mois'],['yearly','Chaque année']]);let holidays=field('hors_vacances_scolaires','Hors vacances scolaires (zone B – Nantes)','checkbox','');holidays.checked=r?.hors_vacances_scolaires===true;let explain=el('small','Les séances pendant les vacances sont ignorées, sans décaler la série.',f);function syncSchoolOption(){let enabled=repeat.value!=='none';holidays.disabled=!enabled;holidays.parentElement.style.display=enabled?'':'none';explain.style.display=enabled?'':'none'}repeat.onchange=syncSchoolOption;syncSchoolOption();for(let [k,l] of [['journee_entiere','Toute la journée'],['prive','Privé (moi uniquement)'],['rappel_veille','Rappel la veille (préférence)'],['rappel_jour','Rappel le jour même (préférence)']]){let i=field(k,l,'checkbox','');i.checked=r?.[k]??k.startsWith('rappel');}let pj=mbRdvFileInput(f);let b=el('button','Enregistrer',f,'primary');b.type='submit';btn(f,'Annuler',()=>m.close());f.onsubmit=async e=>{e.preventDefault();if(!v.titre.value.trim())return;let files=[...pj.files];try{mbRdvValidateFiles(files)}catch(e){return alert(e.message)}let data=mbAgendaRepeatPayload(Object.fromEntries(Object.entries(v).map(([k,i])=>[k,i.type==='checkbox'?i.checked:i.value])),r);data.debut=new Date(data.debut).toISOString();data.fin=data.fin?new Date(data.fin).toISOString():null;if(data.fin&&data.fin<data.debut)return alert('La fin doit suivre le début.');data.couleur=({'Présentiel':'#eadcc9','Télétravail':'#f3c9da','Congés':'#d7eacb','RTT':'#e5d5f5','Beauté':'#f2c8dc','Spiritualité':'#d9caed'})[data.categorie]||agendaColors[data.personne];b.disabled=true;pj.disabled=true;let c=window.maBulleAgendaCloud,u=c?.user(),saved=false;try{if(r&&data.prive){let attached=await mbRdvOwnFiles(c,r,u);if(attached.some(d=>d.acces==='parents'))throw Error('Pour rendre ce rendez-vous privé, retire d’abord les pièces jointes partagées depuis sa fiche. Tu pourras ensuite les ajouter en privé.');}let res=await c.call('/rest/v1/ma_bulle_agenda'+(r?'?id=eq.'+r.id:''),r?'PATCH':'POST',r?data:{...data,foyer_id:agendaFoyer},files.length?'return=representation':'return=minimal');saved=true;let issues=[];if(files.length){try{let out=Array.isArray(res)?res[0]:res;let result=await mbRdvUploadFiles(c,out,files,u);issues=result.issues}catch(err){issues=[err.message]}}m.close();await agendaLoad();if(issues.length)alert('Rendez-vous enregistré, mais ajout des pièces jointes incomplet. Vérifie les fichiers depuis le rendez-vous : '+issues.join(' ; '));}catch(e){if(saved){m.close();alert('Rendez-vous enregistré. Vérifie les fichiers dans l’agenda : '+e.message)}else{alert(/recurrence_interval|hors_vacances_scolaires|PGRST204/i.test(e.message||'')?'Pour activer ces options, exécute d’abord le fichier ma-bulle-recurrences.sql dans Supabase.':e.message);b.disabled=false;pj.disabled=false;}}};m.showModal();}
-function agendaDetails(r){if(r.fullMoon){mbMoonDetails(r);return}let m=$('modal');m.replaceChildren();el('h2',r.titre,m);el('p',r.occ.toLocaleString('fr-FR')+' · '+(r.personne||'Famille'),m);el('p',[r.categorie,r.lieu,mbRdvHasNote(r)?'':r.description,r.localOverlay?'Local uniquement':r.automatic?'Automatique':r.prive?'Privé':'Partagé'].filter(Boolean).join(' · '),m);let repeatLabel=mbAgendaRepeatLabel(r);if(repeatLabel)el('small','🔁 '+repeatLabel,m);if(mbRdvHasNote(r)){let note=el('section',null,m,'mb-rdv-note-box');el('strong','📝 Notes — à ne pas oublier',note);el('p',r.description.trim(),note)}if(r.localOverlay){let module=r.sourceModule||({Maison:'Maison',Repas:'Repas',Événement:'Mes événements',Préparatifs:'Mes événements'})[r.categorie];if(module&&accountAllowed(module))btn(m,'Ouvrir la rubrique',()=>{m.close();active=module;render()});}if(r.description==='Ma Bulle • Planning habituel'&&r.auteur===agendaUser)btn(m,'Modifier uniquement cette journée',()=>{m.close();mbWorkHelp(r.occ)});if(!r.automatic&&r.auteur===agendaUser){btn(m,'Modifier la série / le rendez-vous',()=>{m.close();agendaEdit(r)});btn(m,'Supprimer',async()=>{if(!confirm('Supprimer ce rendez-vous et toutes ses répétitions ?'))return;try{let c=window.maBulleAgendaCloud,u=c?.user();let attached=await mbRdvOwnFiles(c,r,u);if(attached.length){if(!confirm('Supprimer également les '+attached.length+' pièce(s) jointe(s) de ce rendez-vous ? Cette suppression est définitive.'))return;for(let d of attached)await mbRdvRemove(c,d,u)}await c.call('/rest/v1/ma_bulle_agenda?id=eq.'+r.id,'DELETE');m.close();await agendaLoad()}catch(e){alert(e.message)}});}if(r.id&&r.auteur===agendaUser&&['École','Sortie scolaire','Sport'].includes(r.categorie))mbSchoolPanel(m,r);mbRdvAttachmentPanel(m,r);btn(m,'Fermer',()=>m.close());m.showModal();}
+function agendaDetails(r){if(mhTreatmentAgendaMarker(r)){mhTreatmentAgendaDetails(r);return}if(r.fullMoon){mbMoonDetails(r);return}let m=$('modal');m.replaceChildren();el('h2',r.titre,m);el('p',r.occ.toLocaleString('fr-FR')+' · '+(r.personne||'Famille'),m);el('p',[r.categorie,r.lieu,mbRdvHasNote(r)?'':r.description,r.localOverlay?'Local uniquement':r.automatic?'Automatique':r.prive?'Privé':'Partagé'].filter(Boolean).join(' · '),m);let repeatLabel=mbAgendaRepeatLabel(r);if(repeatLabel)el('small','🔁 '+repeatLabel,m);if(mbRdvHasNote(r)){let note=el('section',null,m,'mb-rdv-note-box');el('strong','📝 Notes — à ne pas oublier',note);el('p',r.description.trim(),note)}if(r.localOverlay){let module=r.sourceModule||({Maison:'Maison',Repas:'Repas',Événement:'Mes événements',Préparatifs:'Mes événements'})[r.categorie];if(module&&accountAllowed(module))btn(m,'Ouvrir la rubrique',()=>{m.close();active=module;render()});}if(r.description==='Ma Bulle • Planning habituel'&&r.auteur===agendaUser)btn(m,'Modifier uniquement cette journée',()=>{m.close();mbWorkHelp(r.occ)});if(!r.automatic&&r.auteur===agendaUser){btn(m,'Modifier la série / le rendez-vous',()=>{m.close();agendaEdit(r)});btn(m,'Supprimer',async()=>{if(!confirm('Supprimer ce rendez-vous et toutes ses répétitions ?'))return;try{let c=window.maBulleAgendaCloud,u=c?.user();let attached=await mbRdvOwnFiles(c,r,u);if(attached.length){if(!confirm('Supprimer également les '+attached.length+' pièce(s) jointe(s) de ce rendez-vous ? Cette suppression est définitive.'))return;for(let d of attached)await mbRdvRemove(c,d,u)}await c.call('/rest/v1/ma_bulle_agenda?id=eq.'+r.id,'DELETE');m.close();await agendaLoad()}catch(e){alert(e.message)}});}if(r.id&&r.auteur===agendaUser&&['École','Sortie scolaire','Sport'].includes(r.categorie))mbSchoolPanel(m,r);mbRdvAttachmentPanel(m,r);btn(m,'Fermer',()=>m.close());m.showModal();}
 let mbAgendaQuery='',mbAgendaQueryUser=null,mbAgendaOptionsOpen=false,mbAgendaRestoreFocus=null;
 function mbAgendaSearchNorm(value){
   return String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/œ/g,'oe').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()
@@ -1334,7 +1334,7 @@ function mhAgendaEntries(person){
   if(agendaUser!==window.maBulleAgendaCloud?.user()||!agendaFoyer)return [];
   let start=new Date();start.setHours(0,0,0,0);let end=agendaShift(start,60),oldFilter=agendaFilter,oldCat=agendaCat,rows=[];
   try{agendaFilter='';agendaCat='Santé';rows=agendaOccurrences(start,end)}finally{agendaFilter=oldFilter;agendaCat=oldCat}
-  let seen=new Set();return rows.filter(r=>r.id&&r.categorie==='Santé'&&!String(r.description||'').startsWith('Ma Bulle • Rappel privé ')&&(person==='Tous'?hp.includes(r.personne)||r.personne==='Toute la famille':r.personne===person)&&(!r.prive||r.auteur===agendaUser)&&!seen.has(r.id)&&(seen.add(r.id),true))
+  let seen=new Set();return rows.filter(r=>r.id&&r.categorie==='Santé'&&!String(r.description||'').startsWith('Ma Bulle • Rappel privé ')&&!mhTreatmentAgendaMarker(r)&&(person==='Tous'?hp.includes(r.personne)||r.personne==='Toute la famille':r.personne===person)&&(!r.prive||r.auteur===agendaUser)&&!seen.has(r.id)&&(seen.add(r.id),true))
 }
 function mhRegularSessions(person,now){
   let weekdays=['Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'];
@@ -1518,6 +1518,85 @@ async function mhStockSyncAgenda(r,owner,origin){
  r.stockAgendaId=out.id;r.stockReminderDate=when;r.stockReminderFor=projection.reminder;await mhSavePrivate();await agendaLoad()
 }
 
+// Séries agenda privées, sans nom de médicament ni posologie dans le cloud.
+function mhTreatmentAgendaMarker(r){
+ const x=/^Ma Bulle • Traitement agenda ([a-z0-9]+)\|j=([0-6])\|fin=(\d{4}-\d{2}-\d{2}|-)\|ecole=([01])$/.exec(String(r?.description||''));
+ return x?{ref:x[1],weekday:Number(x[2]),end:x[3]==='-'?'':x[3],school:x[4]==='1'}:null
+}
+function mhTreatmentAgendaSchedule(r){
+ if(!r.treatmentAgendaEnabled)return {days:[],school:false};
+ const using=r.treatmentAgendaUseStock===true;
+ if(using&&!r.stockEnabled)return {days:[],school:false};
+ let days=(using?r.stockDays:r.treatmentAgendaDays)||[];
+ return {days:[...new Set(days.map(Number).filter(x=>Number.isInteger(x)&&x>=0&&x<=6))],school:using?!!r.stockSchoolOnly:!!r.treatmentAgendaSchoolOnly}
+}
+function mhTreatmentAgendaAllowed(marker,date,closed=mhStockSchoolClosed){
+ if(marker.end&&date>marker.end)return false;
+ return !marker.school||closed(date)===false
+}
+function mhTreatmentAgendaFields(f,r,inputs){
+ const box=el('details',null,f,'mh-stock-settings');el('summary','📅 Affichage dans mon agenda',box);box.open=!!r?.treatmentAgendaEnabled;
+ function check(p,t,v){let lab=el('label',null,p,'mh-stock-check'),i=el('input',null,lab);i.type='checkbox';i.checked=!!v;el('span',t,lab);return i}
+ const on=check(box,'Afficher un traitement privé dans mon agenda',r?.treatmentAgendaEnabled),body=el('div',null,box,'mh-stock-form');
+ const use=check(body,'Reprendre les jours et vacances du suivi du stock',r?.treatmentAgendaUseStock??true);
+ const manual=el('div',null,body,'mh-stock-form');el('strong','Jours à afficher',manual);
+ const grid=el('div',null,manual,'mh-stock-days'),checks=[];
+ for(let [n,label] of [[1,'Lun'],[2,'Mar'],[3,'Mer'],[4,'Jeu'],[5,'Ven'],[6,'Sam'],[0,'Dim']])checks.push([n,check(grid,label,(r?.treatmentAgendaDays||[]).map(Number).includes(n))]);
+ const school=check(manual,'Seulement les jours d’école (zone B)',r?.treatmentAgendaSchoolOnly);
+ const time=el('input',null,el('label','Heure d’affichage (facultative)',body));time.type='time';time.value=r?.treatmentAgendaTime||'';inputs.treatmentAgendaTime=time;
+ const showName=check(body,'Afficher aussi le nom du traitement dans mon agenda privé',r?.treatmentAgendaShowName);
+ el('small','Sans heure, le traitement sera affiché toute la journée. Par défaut, l’agenda synchronise un titre neutre, le prénom et le planning. Si tu coches le nom, il sera également synchronisé dans ton agenda privé. La posologie et les notes restent dans Santé. Pas de nouvelle notification de prise.',body);
+ function change(){body.hidden=!on.checked;manual.hidden=use.checked;time.disabled=!on.checked}on.onchange=use.onchange=change;change();
+ return {read:()=>({treatmentAgendaEnabled:on.checked,treatmentAgendaUseStock:use.checked,treatmentAgendaDays:checks.filter(([,i])=>i.checked).map(([n])=>n),treatmentAgendaSchoolOnly:school.checked,treatmentAgendaShowName:showName.checked})}
+}
+async function mhTreatmentAgendaSync(r,owner,origin){
+ const c=window.maBulleAgendaCloud,valid=()=>health===origin&&health.other.includes(r)&&c?.user()===owner;
+ if(!r.treatmentAgendaEnabled&&!r.treatmentAgendaRef)return;
+ if(!owner||!valid()||!accountAllowed('Notre agenda'))throw Error('Agenda indisponible');
+ const config=mhTreatmentAgendaSchedule(r);
+ if(r.treatmentAgendaEnabled&&!config.days.length)throw Error('Choisis les jours d’affichage ou configure le suivi du stock');
+ if(r.treatmentAgendaTime&&!/^\d{2}:\d{2}$/.test(r.treatmentAgendaTime))throw Error('Horaire invalide');
+ const f=await c.call('/rest/v1/ma_bulle_foyers?select=id');if(!valid()||f.length!==1)throw Error('Foyer indisponible');
+ if(!r.treatmentAgendaRef){r.treatmentAgendaRef=uid();r.treatmentAgendaStart=day();await mhSavePrivate()}
+ if(!valid())throw Error('Carnet changé');
+ const path='/rest/v1/ma_bulle_agenda',where='?foyer_id=eq.'+encodeURIComponent(f[0].id)+'&auteur=eq.'+encodeURIComponent(owner)+'&prive=eq.true';
+ const prefix='Ma Bulle • Traitement agenda '+r.treatmentAgendaRef+'|';
+ const found=await c.call(path+where+'&description=like.'+encodeURIComponent(prefix+'*')+'&select=*');
+ if(!valid()||!Array.isArray(found)||found.some(x=>mhTreatmentAgendaMarker(x)?.ref!==r.treatmentAgendaRef))throw Error('Séries liées non confirmées');
+ const byDay=new Map();for(let x of found){const j=mhTreatmentAgendaMarker(x).weekday;if(byDay.has(j))throw Error('Série dupliquée : vérifie ton agenda');byDay.set(j,x)}
+ const start=r.date||r.treatmentAgendaStart||day(),end=r.end||'',desired=new Map();
+ if(r.treatmentAgendaEnabled){
+   for(let j of config.days){
+     const n=(j-new Date(start+'T12:00Z').getUTCDay()+7)%7,first=mbSchoolDateAdd(start,n);
+     if(end&&first>end)continue;
+     const debut=new Date(first+'T'+(r.treatmentAgendaTime||'00:00')+':00');if(!Number.isFinite(+debut))throw Error('Date invalide');
+     desired.set(j,{titre:('💊 '+(r.treatmentAgendaShowName?r.name:'Traitement')+' · '+r.person).slice(0,120),personne:r.person,categorie:'Santé',debut:debut.toISOString(),fin:null,lieu:'',description:prefix+'j='+j+'|fin='+(end||'-')+'|ecole='+(config.school?'1':'0'),recurrence:'weekly',recurrence_interval:1,hors_vacances_scolaires:config.school,journee_entiere:!r.treatmentAgendaTime,prive:true,rappel_veille:false,rappel_jour:false,couleur:agendaColors[r.person]||'#e9dff5'})
+   }
+ }
+ // Mise à jour des séries existantes, puis retrait de celles qui ne sont plus demandées.
+ for(let [j,data] of desired){
+   if(!valid())throw Error('Carnet changé');
+   const old=byDay.get(j);
+   const res=await c.call(path+(old?'?id=eq.'+encodeURIComponent(old.id)+'&foyer_id=eq.'+encodeURIComponent(f[0].id):''),old?'PATCH':'POST',old?data:{...data,foyer_id:f[0].id},'return=representation');
+   const out=Array.isArray(res)?res[0]:res;if(!valid()||!out?.id||!out.prive||out.auteur!==owner)throw Error('Écriture de l’agenda non confirmée');
+ }
+ for(let [j,old] of byDay)if(!desired.has(j)){
+   if(!valid())throw Error('Carnet changé');
+   await c.call(path+'?id=eq.'+encodeURIComponent(old.id)+'&foyer_id=eq.'+encodeURIComponent(f[0].id),'DELETE');
+ }
+ if(!valid())throw Error('Carnet changé');
+ r.treatmentAgendaSynced=true;
+ await mhSavePrivate();await agendaLoad()
+}
+function mhTreatmentAgendaDetails(r){
+ const m=$('modal'),marker=mhTreatmentAgendaMarker(r);m.replaceChildren();el('h2',r.titre||'💊 Traitement privé',m);
+ el('p',(r.personne||'')+' · '+(r.journee_entiere?r.occ.toLocaleDateString('fr-FR'):r.occ.toLocaleString('fr-FR')),m);
+ el('p','Affichage programmé depuis ton carnet de santé. '+(marker.school?'Jours d’école uniquement. ':''),m);
+ if(marker.end)el('small','Fin prévue : '+fmt(marker.end),m);
+ if(accountAllowed('Santé'))btn(m,'Ouvrir Santé',()=>{m.close();mhPerson=hp.includes(r.personne)?r.personne:'Tous';htab='Accueil';active='Santé';render()},'primary');
+ btn(m,'Fermer',()=>m.close());m.showModal()
+}
+
 function mhTreatmentState(r,today){
   let start=String(r.date||''),end=String(r.end||'');
   if(start&&end&&start>end)return 'verify';
@@ -1533,7 +1612,7 @@ function mhTreatmentRows(data,person,today){
 }
 function mhTreatmentDescription(r,state){
   const labels={current:'Période en cours',planned:'À partir du '+fmt(r.date),verify:'Dates à vérifier',history:'Période terminée'};
-  return [r.dose,r.schedule,labels[state],r.end?'Fin prévue : '+fmt(r.end):'',state!=='history'?mhStockText(r):''].filter(Boolean).join(' · ')
+  return [r.dose,r.schedule,labels[state],r.end?'Fin prévue : '+fmt(r.end):'',state!=='history'?mhStockText(r):'',(r.treatmentAgendaEnabled||r.treatmentAgendaRef)&&!r.treatmentAgendaSynced?'📅 Agenda à vérifier':r.treatmentAgendaEnabled?'📅 Agenda privé':''].filter(Boolean).join(' · ')
 }
 function mhTreatmentEdit(r=null){
   let m=$('modal');if(m.open)m.close();m.replaceChildren();let origin=health,owner=window.maBulleAgendaCloud?.user();
@@ -1552,7 +1631,7 @@ function mhTreatmentEdit(r=null){
   field('date','Début de la période','date',r?r.date||'':day());
   field('end','Fin prévue (facultative)','date',r?.end||'');
   field('detail','Notes privées','textarea',r?.detail||'');
-  const stockForm=mhStockFields(f,r,inputs);
+  const stockForm=mhStockFields(f,r,inputs),agendaForm=mhTreatmentAgendaFields(f,r,inputs);
   let status=el('small','',f);status.setAttribute('role','status');
   let actions=el('div',null,f,'actions'),save=el('button','Enregistrer',actions,'primary');save.type='submit';let cancel=btn(actions,'Annuler',()=>m.close());
   function same(){return health===origin&&window.maBulleAgendaCloud?.user()===owner&&(!r||origin.other.includes(r))}
@@ -1562,6 +1641,7 @@ function mhTreatmentEdit(r=null){
     if(save.disabled||!same()||!confirm('Supprimer ce suivi du carnet de santé ?'))return;
     busy(true);
     if(r.stockRef&&(r.stockAutoReminder||r.stockAgendaId)){let was=r.stockAutoReminder;r.stockAutoReminder=false;try{await mhStockSyncAgenda(r,owner,origin)}catch(e){r.stockAutoReminder=was;status.textContent='Impossible de retirer le rappel lié : vérifie l’agenda avant de supprimer.';busy(false);return}}
+    if(r.treatmentAgendaRef){let was=r.treatmentAgendaEnabled;r.treatmentAgendaEnabled=false;try{await mhTreatmentAgendaSync(r,owner,origin)}catch(e){r.treatmentAgendaEnabled=was;status.textContent='Impossible de retirer le traitement de l’agenda : vérifie la connexion et réessaie.';busy(false);return}}
     const before=origin.other;origin.other=before.filter(x=>x!==r);
     try{await mhSavePrivate();m.close();render()}
     catch(e){origin.other=before;status.textContent='Suppression non enregistrée.';busy(false)}
@@ -1569,13 +1649,14 @@ function mhTreatmentEdit(r=null){
   f.onsubmit=async ev=>{
     ev.preventDefault();if(save.disabled)return;
     if(!same()){status.textContent='Le carnet a changé. Rouvre le formulaire.';return}
-    const data={...Object.fromEntries(Object.entries(inputs).map(([k,i])=>[k,i.value.trim()])),...stockForm.read()};
+    const data={...Object.fromEntries(Object.entries(inputs).map(([k,i])=>[k,i.value.trim()])),...stockForm.read(),...agendaForm.read()};
     if(!data.name||!data.person){status.textContent='Indique la personne et le nom du traitement.';return}
     if(data.date&&data.end&&data.end<data.date){status.textContent='La date de fin doit suivre la date de début.';return}
     if(data.stockEnabled&&mhStockProjection(data).state==='incomplete'){status.textContent='Vérifie le stock réel, la date de comptage, les jours choisis et la quantité prescrite.';return}
+    if(data.treatmentAgendaEnabled&&!mhTreatmentAgendaSchedule(data).days.length){status.textContent='Choisis les jours d’affichage dans l’agenda ou active le suivi du stock.';return}
     const target=r||{id:uid(),group:'Traitements'},before=r?{...r}:null;
-    Object.assign(target,data);if(!r)origin.other.push(target);busy(true);
-    try{await mhSavePrivate();if(target.stockAutoReminder||target.stockRef&&(before?.stockAutoReminder||target.stockAgendaId)){try{await mhStockSyncAgenda(target,owner,origin)}catch(e){alert('Traitement enregistré dans Santé. Rappel agenda à vérifier : '+e.message)}}m.close();render()}
+    Object.assign(target,data);if(target.treatmentAgendaEnabled||target.treatmentAgendaRef)target.treatmentAgendaSynced=false;if(!r)origin.other.push(target);busy(true);
+    try{await mhSavePrivate();if(target.stockAutoReminder||target.stockRef&&(before?.stockAutoReminder||target.stockAgendaId)){try{await mhStockSyncAgenda(target,owner,origin)}catch(e){alert('Traitement enregistré dans Santé. Rappel agenda à vérifier : '+e.message)}}if(target.treatmentAgendaEnabled||target.treatmentAgendaRef){try{await mhTreatmentAgendaSync(target,owner,origin)}catch(e){alert('Traitement enregistré. Affichage agenda à vérifier : '+e.message)}}m.close();render()}
     catch(e){if(r){for(let k of Object.keys(r))delete r[k];Object.assign(r,before)}else origin.other=origin.other.filter(x=>x!==target);status.textContent='Enregistrement impossible.';busy(false)}
   };
   m.showModal()
