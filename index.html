@@ -1475,13 +1475,119 @@ function healthPage(p){if(!mhVaultState.loaded){mhVaultLoading(p);return}if(!hea
 let shell=el('div',null,p,'mb-health mh-simple');p.append(settings);
 let tabs=el('div',null,shell,'mh-profile-tabs');
 for(let [n,i] of ['Tous',...hp].map((n,i)=>[n,i])){
-  let b=btn(tabs,'',()=>{mhPerson=n;htab='Accueil';render()},'mh-profile');b.style.background=['#eee5dc','#f5dce7','#dce9f5','#dcebdc','#e9def5'][i];b.setAttribute('aria-pressed',String(mhPerson===n));mhAvatar(b,n,true);el('strong',n,b)
+  let b=btn(tabs,'',()=>{mhPerson=n;if(htab!=='Antécédents'||!mhAntecedentAllowed(n))htab='Accueil';render()},'mh-profile');b.style.background=['#eee5dc','#f5dce7','#dce9f5','#dcebdc','#e9def5'][i];b.setAttribute('aria-pressed',String(mhPerson===n));mhAvatar(b,n,true);el('strong',n,b)
 }
+if(htab==='Antécédents'&&!mhAntecedentAllowed(mhPerson))htab='Accueil';
+if(mhAntecedentAllowed(mhPerson)){
+  let sections=el('div',null,shell,'mh-health-section-tabs');sections.setAttribute('role','group');sections.setAttribute('aria-label','Rubriques du carnet de santé');
+  for(let [key,label] of [['Accueil','🩺 Suivi santé'],['Antécédents','📋 Antécédents']]){let selected=key==='Antécédents'?htab===key:htab!=='Antécédents';btn(sections,label,()=>{htab=key;render()},'mh-health-section-tab').setAttribute('aria-pressed',String(selected))}
+}
+if(htab==='Antécédents'){mhAntecedentPanel(shell);return}
 if(htab==='Accueil'){mhOverviewNew(shell);return}
 btn(shell,'← Retour au carnet',()=>{htab='Accueil';render()});el('h3',htab,shell);p=shell;if(htab==='Historique'){hlist(p,'notes',[['person','Personne','select',hp[0],hp],['name','Rubrique','text'],['detail','Information','textarea']],r=>true);return}
 if(htab==='Traitements'){mhTreatmentPanel(p,true);return}
 if(healthExtra(p))return;let person=hp.includes(htab)?htab:'';if(person||htab==='Rendez-vous'||htab==='Accueil'){let rows=health.records.filter(r=>(!person||r.person===person)&&(mhPerson==='Tous'||r.person===mhPerson));let latest={};for(let r of rows.filter(r=>r.status==='Effectué').sort((a,b)=>a.date.localeCompare(b.date)))latest[r.person+'|'+r.specialty]=r;let follow=Object.values(latest).filter(r=>r.end);if(htab==='Accueil'){healthOverview(p);el('p',follow.filter(r=>r.end<day()).length+' suivis à vérifier • '+rows.filter(r=>r.status!=='Effectué').length+' rendez-vous à prévoir',p);rows=follow}else{btn(p,'+ Consultation / rendez-vous',()=>editRecord(null,mhPerson==='Tous'?person:mhPerson));}let filter=el('input',null,p);filter.placeholder='Rechercher un praticien, une spécialité…';let list=el('div',null,p);function draw(){list.replaceChildren();for(let r of [...rows].sort((a,b)=>b.date.localeCompare(a.date)).filter(r=>JSON.stringify(r).toLowerCase().includes(filter.value.toLowerCase()))){let a=el('article',null,list);el('strong',r.person+' • '+r.specialty+' • '+r.name,a);el('small',r.date+' · '+r.status+(r.end?' · Suivi : '+r.end+(r.end<day()?' (à vérifier)':''):''),a);el('p',r.detail,a);btn(a,'Modifier',()=>editRecord(r,person));btn(a,'Supprimer',async()=>{if(confirm('Supprimer cette ligne ?')){health.records=health.records.filter(x=>x!==r);await hsave();render()}})}}filter.oninput=draw;draw();if(person){el('h3','Renseignements / allergies / opérations',p);hlist(p,'notes',[['person','Personne','select',person,hp],['name','Rubrique','text'],['detail','Information','textarea']],r=>r.person===person,{person})}return}
-if(htab==='Praticiens'){btn(p,'+ Ajouter un contact',()=>mhPractitionerEdit(null),'primary');for(let r of health.practitioners)mhPractitionerCard(p,r,()=>mhPractitionerEdit(r),async()=>{if(confirm('Supprimer ce contact ?')){health.practitioners=health.practitioners.filter(x=>x!==r);await hsave();render()}})}else if(htab==='Antécédents')hlist(p,'family',[['name','Personne','text'],['detail','Antécédent','textarea'],['relation','Lien familial','text'],['branch','Branche','text']]);else if(htab==='Accès santé'){el('p','Enregistrez uniquement des liens, jamais vos identifiants ni mots de passe.',p);hlist(p,'other',[['name','Site','text'],['detail','Adresse du site','text']],r=>r.group===htab,{group:htab})}else hlist(p,'other',[['person','Personne','select',hp[0],hp],['name','Intitulé','text'],['date','Date','date'],['end','Échéance','date'],['detail','Informations / montant / résultat','textarea']],r=>r.group===htab,{group:htab});}
+if(htab==='Praticiens'){btn(p,'+ Ajouter un contact',()=>mhPractitionerEdit(null),'primary');for(let r of health.practitioners)mhPractitionerCard(p,r,()=>mhPractitionerEdit(r),async()=>{if(confirm('Supprimer ce contact ?')){health.practitioners=health.practitioners.filter(x=>x!==r);await hsave();render()}})}else if(htab==='Accès santé'){el('p','Enregistrez uniquement des liens, jamais vos identifiants ni mots de passe.',p);hlist(p,'other',[['name','Site','text'],['detail','Adresse du site','text']],r=>r.group===htab,{group:htab})}else hlist(p,'other',[['person','Personne','select',hp[0],hp],['name','Intitulé','text'],['date','Date','date'],['end','Échéance','date'],['detail','Informations / montant / résultat','textarea']],r=>r.group===htab,{group:htab});}
+
+// Les antécédents restent dans le coffre Santé privé existant.
+const mhAntecedentPeople=['Katell','Romain'];
+const mhAntecedentTypes=[
+ ['Allergies et intolérances','⚠️','#f9e3dd'],
+ ['Maladies et diagnostics','🩺','#e3eddc'],
+ ['Opérations et hospitalisations','🏥','#e1e9f5'],
+ ['Accidents et blessures','🩹','#f6e8d5'],
+ ['Antécédents familiaux','👪','#e9dff5'],
+ ['Autres antécédents','📝','#f1e5eb']
+];
+const mhAntecedentStatuses=['','En cours','Ancien / résolu','À préciser'];
+const mhAntecedentAllowed=person=>person==='Tous'||mhAntecedentPeople.includes(person);
+function mhAntecedentRows(data,person){return (data.family||[]).filter(r=>r&&typeof r==='object'&&r.person===person)}
+function mhAntecedentUnassigned(data){return (data.family||[]).filter(r=>r&&typeof r==='object'&&!mhAntecedentPeople.includes(r.person))}
+function mhAntecedentCategory(r){return mhAntecedentTypes.some(([type])=>type===r.category)?r.category:(r.mhAntecedentV===1?'Autres antécédents':'Antécédents familiaux')}
+function mhAntecedentTitle(r){return r.mhAntecedentV===1?String(r.name||'Antécédent à préciser'):String(r.detail||r.name||'Antécédent familial').split(/\r?\n/)[0].trim().slice(0,120)||'Antécédent familial'}
+function mhAntecedentDetails(r){
+ let relative=r.mhAntecedentV===1?r.relative:r.name;
+ return [r.period,r.status,relative,r.relation,r.branch].filter(Boolean).join(' · ')
+}
+function mhAntecedentEdit(r=null,person=mhPerson){
+  const origin=health,m=$('modal'),owner=window.maBulleAgendaCloud?.user();
+  if(!origin)return;if(m.open)m.close();m.replaceChildren();
+  el('h2',r?'Modifier l’antécédent':'Ajouter un antécédent',m);
+  const f=el('form',null,m),inputs={};
+  function field(key,label,type,value,opts){
+    let wrap=el('label',label,f),i=el(opts?'select':type==='textarea'?'textarea':'input',null,wrap);
+    if(opts)for(let [v,t] of opts)el('option',t,i).value=v;
+    else if(type!=='textarea')i.type=type;
+    i.value=value??'';inputs[key]=i;return i
+  }
+  let assigned=r?mhAntecedentPeople.includes(r.person)?r.person:'':mhAntecedentPeople.includes(person)?person:'';
+  field('person','Personne concernée','select',assigned,[['','Choisir…'],...mhAntecedentPeople.map(n=>[n,n])]).required=true;
+  const type=field('category','Type d’antécédent','select',r?mhAntecedentCategory(r):'', [['','Choisir…'],...mhAntecedentTypes.map(([n])=>[n,n])]);type.required=true;
+  const title=field('name','Intitulé','text',r?mhAntecedentTitle(r):'');title.required=true;title.placeholder='Ex. opération de l’appendicite';title.maxLength=180;
+  field('period','Date, année ou âge (si connu)','text',r?.period||r?.date||'').placeholder='Ex. 2015, vers 12 ans';
+  field('status','Situation (facultatif)','select',mhAntecedentStatuses.includes(r?.status)?r.status:'',mhAntecedentStatuses.map(v=>[v,v||'Non renseignée']));
+  field('detail','Précisions / notes privées','textarea',r?.detail||'').rows=3;
+  const family=el('div',null,f,'mh-antecedent-family-fields');
+  for(let [key,label,value] of [
+    ['relative','Proche concerné (facultatif)',r?(r.mhAntecedentV===1?r.relative:r.name):''],
+    ['relation','Lien familial (facultatif)',r?.relation||''],
+    ['branch','Branche familiale (facultatif)',r?.branch||'']
+  ]){
+    let i=field(key,label,'text',value);family.append(i.parentElement)
+  }
+  function showFamily(){family.hidden=type.value!=='Antécédents familiaux'}
+  type.onchange=showFamily;showFamily();
+  let feedback=el('small','',f,'mh-antecedent-feedback');feedback.setAttribute('role','status');
+  let actions=el('div',null,f,'actions'),save=el('button','Enregistrer',actions,'primary');save.type='submit';let cancel=btn(actions,'Annuler',()=>m.close()),remove=null;
+  function same(){return health===origin&&window.maBulleAgendaCloud?.user()===owner&&(!r||origin.family.includes(r))}
+  function busy(value){for(let b of [save,cancel,remove].filter(Boolean))b.disabled=value}
+  if(r)remove=btn(actions,'Supprimer',async()=>{
+    if(save.disabled||!same()||!confirm('Supprimer cet antécédent du carnet de santé ?'))return;
+    busy(true);const before=origin.family;origin.family=before.filter(x=>x!==r);
+    try{await mhSavePrivate();m.close();render()}
+    catch(e){origin.family=before;feedback.textContent='Suppression non enregistrée. Réessaie.';busy(false)}
+  });
+  f.onsubmit=async ev=>{
+    ev.preventDefault();if(save.disabled)return;
+    if(!same()){feedback.textContent='Le carnet a changé. Rouvre le formulaire.';return}
+    const data=Object.fromEntries(Object.entries(inputs).map(([k,i])=>[k,i.value.trim()]));
+    if(!mhAntecedentPeople.includes(data.person)||!data.name||!mhAntecedentTypes.some(([n])=>n===data.category)){feedback.textContent='Choisis une personne, un type et un intitulé.';return}
+    const target=r||{id:uid()},before=r?{...r}:null;
+    Object.assign(target,data,{mhAntecedentV:1});if(!r)origin.family.push(target);busy(true);
+    try{await mhSavePrivate();m.close();render()}
+    catch(e){if(r){for(let k of Object.keys(r))delete r[k];Object.assign(r,before)}else origin.family=origin.family.filter(x=>x!==target);feedback.textContent='Enregistrement impossible. Les informations précédentes sont conservées.';busy(false)}
+  };
+  m.showModal()
+}
+function mhAntecedentRow(parent,r){
+  const b=btn(parent,'',()=>mhAntecedentEdit(r),'mh-antecedent-row'),body=el('span',null,b,'mh-antecedent-row-body');
+  el('strong',mhAntecedentTitle(r),body);let desc=mhAntecedentDetails(r);if(desc)el('small',desc,body);
+  if(r.detail&&r.mhAntecedentV===1)el('span',r.detail,body,'mh-antecedent-note');
+  el('span','›',b,'mh-arrow')
+}
+function mhAntecedentPanel(shell){
+  const panel=el('section',null,shell,'mh-antecedent-panel');
+  let head=el('div',null,panel,'mh-antecedent-head');el('h3',mhPerson==='Tous'?'Antécédents médicaux':'Antécédents de '+mhPerson,head);
+  btn(head,'＋ Ajouter',()=>mhAntecedentEdit(),'primary mh-antecedent-add');
+  if(mhPerson==='Tous'){
+    for(let person of mhAntecedentPeople){
+      let rows=mhAntecedentRows(health,person),card=btn(panel,'',()=>{mhPerson=person;htab='Antécédents';render()},'mh-antecedent-person');
+      let top=el('span',null,card,'mh-antecedent-person-head');mhAvatar(top,person);let box=el('span',null,top,'mh-antecedent-person-name');el('strong',person,box);el('small',rows.length?rows.length+' antécédent'+(rows.length===1?'':'s')+' renseigné'+(rows.length===1?'':'s'):'Aucun antécédent renseigné',box);el('span','›',top,'mh-arrow');
+      let ordered=mhAntecedentTypes.flatMap(([n])=>rows.filter(r=>mhAntecedentCategory(r)===n));
+      if(ordered.length){let summary=el('span',null,card,'mh-antecedent-person-summary');for(let r of ordered.slice(0,3)){let [cat,icon]=mhAntecedentTypes.find(([n])=>n===mhAntecedentCategory(r));let line=el('span',null,summary,'mh-antecedent-person-preview');el('span',icon,line);el('span',mhAntecedentTitle(r),line)}if(ordered.length>3)el('small','+'+(ordered.length-3)+' autre(s)',summary)}
+    }
+    const legacy=mhAntecedentUnassigned(health);
+    if(legacy.length){let group=el('section',null,panel,'mh-antecedent-group');el('h4','Anciennes fiches à rattacher',group);el('small','Choisis une fiche pour l’associer à Katell ou Romain. Les informations existantes sont conservées.',group);for(let r of legacy)mhAntecedentRow(group,r)}
+    return
+  }
+  const rows=mhAntecedentRows(health,mhPerson);
+  if(!rows.length){el('p','Aucun antécédent renseigné pour '+mhPerson+'.',panel,'mh-empty');return}
+  for(let [category,icon,color] of mhAntecedentTypes){
+    let entries=rows.filter(r=>mhAntecedentCategory(r)===category);if(!entries.length)continue;
+    let group=el('section',null,panel,'mh-antecedent-group'),heading=el('h4',icon+' '+category,group);heading.style.background=color;
+    for(let r of entries)mhAntecedentRow(group,r)
+  }
+}
 
 const mhNorm=v=>String(v||'').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 function mhAvatar(parent,name,large=false){
@@ -2090,7 +2196,7 @@ function mhOverviewNew(shell){
     let b=btn(grid,'',()=>{htab=t;render()},'mh-shortcut');b.style.background=c;el('span',i,b);el('strong',t==='Praticiens'?'Mes spécialistes':t,b)
   }
   let other=el('details',null,shell,'mh-more');el('summary','Autres suivis et renseignements',other);
-  let sub=el('div',null,other,'mh-shortcuts');for(let t of ['Rendez-vous','Séances régulières','Analyses','Vaccinations','Suivis','Historique','Bien-être',...(mhPerson==='Tous'||mhPerson==='Katell'?['Cycle']:[]),'Antécédents','Accès santé'])btn(sub,t,()=>{htab=t;render()},'mh-other-button')
+  let sub=el('div',null,other,'mh-shortcuts');for(let t of ['Rendez-vous','Séances régulières','Analyses','Vaccinations','Suivis','Historique','Bien-être',...(mhPerson==='Tous'||mhPerson==='Katell'?['Cycle']:[]),'Accès santé'])btn(sub,t,()=>{htab=t;render()},'mh-other-button')
   mhHistoryPanel(shell,mhHistoryEntries(health,mhPerson,now,mhAgendaHistory(mhPerson,now)));
 }
 
@@ -3908,6 +4014,32 @@ body.mb-authenticated main.landing #nav .sign span {font-size:44px!important;lin
 .mh-booking-row .mh-practitioner-avatar{width:27px;height:27px;flex-basis:27px}
 @media(max-width:350px){.mh-booking-row .mh-practitioner-avatar{width:24px;height:24px;flex-basis:24px}.mh-booking-row .mh-arrow{display:none}}
 
+</style>
+
+<style id="mb-health-antecedents">
+.mh-health-section-tabs{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;padding:4px!important;border-radius:13px;background:#f4e8ee;margin:0!important;min-width:0}
+.mh-health-section-tab{width:100%!important;min-width:0!important;margin:0!important;padding:8px 5px!important;border:none!important;border-radius:10px!important;background:transparent!important;color:#765366!important;font-size:13px!important;font-weight:650!important;min-height:40px!important;white-space:normal!important;box-shadow:none!important}
+.mh-health-section-tab[aria-pressed=true]{background:#905a75!important;color:white!important}
+.mh-antecedent-panel{display:grid;gap:8px;min-width:0}
+.mh-antecedent-head{display:flex;align-items:center;justify-content:space-between;gap:7px;min-width:0;flex-wrap:wrap}
+.mh-antecedent-head h3{margin:0!important;color:#765366!important;font-size:16px!important;flex:1;min-width:0}
+.mh-antecedent-add{flex-shrink:0;min-height:36px!important;margin:0!important;padding:7px 12px!important;font-size:13px!important}
+.mh-antecedent-person{display:grid!important;gap:8px;text-align:left!important;width:100%!important;min-width:0!important;padding:12px!important;margin:0!important;border:1px solid #e6d9df!important;background:#fff!important;border-radius:15px!important;color:#604452!important;box-shadow:none!important;white-space:normal!important}
+.mh-antecedent-person-head{display:flex;align-items:center;gap:9px;min-width:0}
+.mh-antecedent-person-name{flex:1;min-width:0;display:grid;gap:2px}
+.mh-antecedent-person-name small,.mh-antecedent-row small,.mh-antecedent-person-summary small{color:#816776!important;font-size:12px!important;overflow-wrap:anywhere;white-space:normal!important}
+.mh-antecedent-person-summary{display:grid;gap:5px;border-top:1px solid #eee4e9;padding-top:8px;font-size:13px;min-width:0}
+.mh-antecedent-person-preview{display:flex;align-items:flex-start;gap:6px;min-width:0}
+.mh-antecedent-person-preview span:last-child{overflow-wrap:anywhere;min-width:0}
+.mh-antecedent-group{display:grid;gap:6px;min-width:0;border:1px solid #e6d9df;background:#fff;border-radius:13px;padding:7px;overflow:hidden}
+.mh-antecedent-group h4{margin:-7px -7px 0!important;padding:9px 10px!important;background:#f3e7ed;color:#604452;font-size:13px!important;border-radius:12px 12px 0 0;overflow-wrap:anywhere}
+.mh-antecedent-row{display:flex!important;align-items:center;gap:8px;min-width:0!important;width:100%!important;margin:0!important;padding:9px!important;border:1px solid #ece1e7!important;border-radius:10px!important;background:#fff!important;color:#604452!important;text-align:left!important;box-shadow:none!important;white-space:normal!important}
+.mh-antecedent-row-body{display:grid;gap:3px;flex:1;min-width:0;overflow-wrap:anywhere}
+.mh-antecedent-row-body strong{font-size:13px!important}
+.mh-antecedent-note{font-size:12px;color:#795f6f;white-space:pre-wrap;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.mh-antecedent-family-fields{display:grid;gap:6px;padding:9px;border:1px solid #e6d9df;background:#faf5fa;border-radius:12px}
+.mh-antecedent-family-fields[hidden]{display:none!important}
+.mh-antecedent-feedback:not(:empty){display:block;color:#9e4b59;padding:5px 0}
 </style>
 
 <style id="mb-moon-style">
