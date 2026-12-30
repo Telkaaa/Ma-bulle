@@ -1334,7 +1334,7 @@ function mhAgendaEntries(person){
   if(agendaUser!==window.maBulleAgendaCloud?.user()||!agendaFoyer)return [];
   let start=new Date();start.setHours(0,0,0,0);let end=agendaShift(start,60),oldFilter=agendaFilter,oldCat=agendaCat,rows=[];
   try{agendaFilter='';agendaCat='Santé';rows=agendaOccurrences(start,end)}finally{agendaFilter=oldFilter;agendaCat=oldCat}
-  let seen=new Set();return rows.filter(r=>r.id&&r.categorie==='Santé'&&(person==='Tous'?hp.includes(r.personne)||r.personne==='Toute la famille':r.personne===person)&&(!r.prive||r.auteur===agendaUser)&&!seen.has(r.id)&&(seen.add(r.id),true))
+  let seen=new Set();return rows.filter(r=>r.id&&r.categorie==='Santé'&&!String(r.description||'').startsWith('Ma Bulle • Rappel privé ')&&(person==='Tous'?hp.includes(r.personne)||r.personne==='Toute la famille':r.personne===person)&&(!r.prive||r.auteur===agendaUser)&&!seen.has(r.id)&&(seen.add(r.id),true))
 }
 function mhRegularSessions(person,now){
   let weekdays=['Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'];
@@ -1425,6 +1425,99 @@ async function mhPublishAgenda(r,owner){
 }
 let mhAgendaLoadAttempt=null;
 // Traitements : les saisies restent dans le carnet privé existant.
+// Suivi du stock : projection à partir d'un comptage réel et du schéma saisi.
+// Aucune posologie ni consigne thérapeutique n'est générée.
+function mhStockEaster(y){
+ let a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),month=Math.floor((h+l-7*m+114)/31),date=(h+l-7*m+114)%31+1;
+ return y+'-'+String(month).padStart(2,'0')+'-'+String(date).padStart(2,'0')
+}
+function mhStockSchoolClosed(date){
+ const year=Number(date.slice(0,4)),md=date.slice(5);
+ if(['01-01','05-01','05-08','07-14','08-15','11-01','11-11','12-25'].includes(md))return true;
+ const easter=mhStockEaster(year);
+ // Pâques, Ascension et pont scolaire, Pentecôte (France métropolitaine).
+ if([1,39,40,41,50].some(n=>mbSchoolDateAdd(easter,n)===date))return true;
+ return mbSchoolIsVacation(date)
+}
+function mhStockProjection(r,today=day(),schoolClosed=mhStockSchoolClosed){
+ if(!r.stockEnabled)return {state:'off'};
+ const start=r.stockDate,days=Array.isArray(r.stockDays)?r.stockDays.map(Number):[],amount=Number(r.stockUnits),initial=Number(r.stockQty),lead=Number(r.stockLead);
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(start||'')||!Number.isFinite(Date.parse(start+'T12:00Z'))||start>today||r.stockUnits==null||r.stockQty==null||r.stockUnits===''||r.stockQty===''||!Number.isFinite(amount)||amount<=0||!Number.isFinite(initial)||initial<0||!days.length||days.some(n=>!Number.isInteger(n)||n<0||n>6)||!Number.isInteger(lead)||lead<0||lead>365)return {state:'incomplete'};
+ const units=Math.round(amount*1000),qty=Math.round(initial*1000);if(units<1)return {state:'incomplete'};
+ let remaining=qty,projectedToday=null,last=null;
+ for(let n=0,date=start;n<=3660;n++,date=mbSchoolDateAdd(date,1)){
+   if(date>=today&&projectedToday===null)projectedToday=remaining/1000;
+   if(r.end&&date>r.end)return {state:'courseEnd',remaining:projectedToday};
+   if(r.date&&date<r.date)continue;
+   if(!days.includes(new Date(date+'T12:00Z').getUTCDay()))continue;
+   if(r.stockSchoolOnly){let closed=schoolClosed(date);if(closed===null)return {state:'calendar',remaining:projectedToday};if(closed)continue}
+   if(remaining<units){
+     let reminder=mbSchoolDateAdd(last||date,-lead);
+     return {state:'ready',last,empty:date,reminder,remaining:projectedToday??remaining/1000}
+   }
+   remaining-=units;last=date;
+ }
+ return {state:'range',remaining:projectedToday}
+}
+function mhStockText(r,p=mhStockProjection(r)){
+ if(p.state==='off')return '';
+ if(p.state==='ready')return [p.last?'Stock estimé jusqu’au '+fmt(p.last):'Stock insuffisant pour la prochaine prise prévue',p.remaining!==null&&p.remaining!==undefined?'Estimation ce matin : '+p.remaining.toLocaleString('fr-FR')+' comprimé(s)':'','RDV à prendre '+(p.reminder<=day()?'dès maintenant':'le '+fmt(p.reminder))].filter(Boolean).join(' · ');
+ if(p.state==='courseEnd')return 'Stock estimé suffisant jusqu’à la fin renseignée';
+ if(p.state==='calendar')return 'Calendrier scolaire à confirmer avant d’estimer la fin';
+ if(p.state==='range')return 'Prévision trop éloignée : actualise le comptage régulièrement';
+ return 'Suivi du stock à compléter'
+}
+function mhStockFields(f,r,inputs){
+ let box=el('details',null,f,'mh-stock-settings');el('summary','📦 Stock et renouvellement',box);box.open=!!r?.stockEnabled;
+ let toggle=el('label',null,box,'mh-stock-check'),enabled=el('input',null,toggle);enabled.type='checkbox';enabled.checked=!!r?.stockEnabled;el('span','Activer le suivi du stock',toggle);
+ let body=el('div',null,box,'mh-stock-form');
+ function field(k,label,type,value,step){
+   let i=el('input',null,el('label',label,body));i.type=type;if(type==='number'){i.min='0';i.step=step||'1'}i.value=value??'';inputs[k]=i;return i
+ }
+ let stock=field('stockQty','Comprimés réellement disponibles','number',r?.stockQty??'','0.001');
+ let count=field('stockDate','Date du comptage (avant les prises de ce jour)','date',r?.stockDate??day());count.max=day();
+ let units=field('stockUnits','Comprimés prévus par jour de prise (ordonnance)','number',r?.stockUnits??'','0.001');units.min='0.001';
+ el('strong','Jours de prise habituels',body);let grid=el('div',null,body,'mh-stock-days'),checks=[];
+ // Le choix des jours est volontairement explicite, y compris le mercredi.
+ for(let [n,label] of [[1,'Lun'],[2,'Mar'],[3,'Mer'],[4,'Jeu'],[5,'Ven'],[6,'Sam'],[0,'Dim']]){
+   const lab=el('label',null,grid,'mh-stock-check'),i=el('input',null,lab);i.type='checkbox';i.checked=(r?.stockDays||[]).map(Number).includes(n);el('span',label,lab);checks.push([n,i])
+ }
+ const schoolLab=el('label',null,body,'mh-stock-check'),school=el('input',null,schoolLab);school.type='checkbox';school.checked=r?.stockSchoolOnly??false;el('span','Seulement les jours d’école (zone B, hors vacances et jours fériés)',schoolLab);
+ let lead=field('stockLead','Prévenir combien de jours avant la fin estimée ?','number',r?.stockLead??15,'1');lead.max='365';
+ let reminder=el('label',null,body,'mh-stock-check'),push=el('input',null,reminder);push.type='checkbox';push.checked=!!r?.stockAutoReminder;el('span','Programmer aussi un rappel privé dans mon agenda',reminder);
+ el('small','Le stock reste une estimation. Recompte les comprimés après un oubli, une nouvelle boîte ou un changement de prescription. Seuls une date et un titre neutre sont envoyés à l’agenda.',body);
+ function change(){body.hidden=!enabled.checked;for(let i of [stock,count,units,lead]){i.disabled=!enabled.checked;i.required=enabled.checked}}
+ enabled.onchange=change;change();
+ return {read:()=>({stockEnabled:enabled.checked,stockDays:checks.filter(([,i])=>i.checked).map(([n])=>n),stockSchoolOnly:school.checked,stockAutoReminder:enabled.checked&&push.checked})}
+}
+function mhStockMarker(r){return 'Ma Bulle • Rappel privé '+r.stockRef}
+async function mhStockSyncAgenda(r,owner,origin){
+ const c=window.maBulleAgendaCloud,valid=()=>health===origin&&health.other.includes(r)&&c?.user()===owner;
+ if(!owner||!valid()||!accountAllowed('Notre agenda'))throw Error('Agenda indisponible');
+ const projection=mhStockProjection(r),wanted=r.stockEnabled&&r.stockAutoReminder&&projection.state==='ready';
+ // Ne pas supprimer un ancien rappel quand la prévision est temporairement incertaine.
+ if(r.stockEnabled&&r.stockAutoReminder&&['calendar','range','incomplete'].includes(projection.state))throw Error('Prévision non confirmée ; vérifie le comptage et le calendrier');
+ const f=await c.call('/rest/v1/ma_bulle_foyers?select=id');if(!valid()||f.length!==1)throw Error('Foyer indisponible');
+ const path='/rest/v1/ma_bulle_agenda',where='?foyer_id=eq.'+encodeURIComponent(f[0].id)+'&auteur=eq.'+encodeURIComponent(owner)+'&prive=eq.true';
+ if(!r.stockRef){r.stockRef=uid();await mhSavePrivate()}
+ if(!valid())throw Error('Carnet changé');
+ const marker=mhStockMarker(r);
+ let found=await c.call(path+where+'&description=eq.'+encodeURIComponent(marker)+'&select=*');
+ if(!valid()||found.length>1)throw Error('Le rappel lié doit être vérifié dans l’agenda');
+ let old=found[0];
+ if(!wanted){
+   if(old)await c.call(path+'?id=eq.'+encodeURIComponent(old.id)+'&foyer_id=eq.'+encodeURIComponent(f[0].id),'DELETE');
+   if(!valid())throw Error('Carnet changé');
+   delete r.stockAgendaId;delete r.stockReminderDate;delete r.stockReminderFor;await mhSavePrivate();await agendaLoad();return
+ }
+ const when=projection.reminder<day()?(old&&r.stockReminderFor===projection.reminder&&r.stockReminderDate?r.stockReminderDate:day()):projection.reminder;
+ const data={titre:'Rappel privé : prendre rendez-vous',personne:r.person,categorie:'Santé',debut:new Date(when+'T00:00:00').toISOString(),fin:null,lieu:'',description:marker,recurrence:'none',journee_entiere:true,prive:true,rappel_veille:true,rappel_jour:true,couleur:agendaColors[r.person]||'#e9dff5'};
+ // Preserve a previously scheduled due-today reminder on subsequent saves; no duplicate.
+ let res=await c.call(path+(old?'?id=eq.'+encodeURIComponent(old.id)+'&foyer_id=eq.'+encodeURIComponent(f[0].id):''),old?'PATCH':'POST',old?data:{...data,foyer_id:f[0].id},'return=representation');
+ let out=Array.isArray(res)?res[0]:res;if(!valid()||!out?.id||!out.prive||out.auteur!==owner)throw Error('Rappel non confirmé');
+ r.stockAgendaId=out.id;r.stockReminderDate=when;r.stockReminderFor=projection.reminder;await mhSavePrivate();await agendaLoad()
+}
+
 function mhTreatmentState(r,today){
   let start=String(r.date||''),end=String(r.end||'');
   if(start&&end&&start>end)return 'verify';
@@ -1440,7 +1533,7 @@ function mhTreatmentRows(data,person,today){
 }
 function mhTreatmentDescription(r,state){
   const labels={current:'Période en cours',planned:'À partir du '+fmt(r.date),verify:'Dates à vérifier',history:'Période terminée'};
-  return [r.dose,r.schedule,labels[state],r.end?'Fin prévue : '+fmt(r.end):''].filter(Boolean).join(' · ')
+  return [r.dose,r.schedule,labels[state],r.end?'Fin prévue : '+fmt(r.end):'',state!=='history'?mhStockText(r):''].filter(Boolean).join(' · ')
 }
 function mhTreatmentEdit(r=null){
   let m=$('modal');if(m.open)m.close();m.replaceChildren();let origin=health,owner=window.maBulleAgendaCloud?.user();
@@ -1459,6 +1552,7 @@ function mhTreatmentEdit(r=null){
   field('date','Début de la période','date',r?r.date||'':day());
   field('end','Fin prévue (facultative)','date',r?.end||'');
   field('detail','Notes privées','textarea',r?.detail||'');
+  const stockForm=mhStockFields(f,r,inputs);
   let status=el('small','',f);status.setAttribute('role','status');
   let actions=el('div',null,f,'actions'),save=el('button','Enregistrer',actions,'primary');save.type='submit';let cancel=btn(actions,'Annuler',()=>m.close());
   function same(){return health===origin&&window.maBulleAgendaCloud?.user()===owner&&(!r||origin.other.includes(r))}
@@ -1466,19 +1560,22 @@ function mhTreatmentEdit(r=null){
   let remove=null;
   if(r)remove=btn(actions,'Supprimer',async()=>{
     if(save.disabled||!same()||!confirm('Supprimer ce suivi du carnet de santé ?'))return;
-    const before=origin.other;origin.other=before.filter(x=>x!==r);busy(true);
+    busy(true);
+    if(r.stockRef&&(r.stockAutoReminder||r.stockAgendaId)){let was=r.stockAutoReminder;r.stockAutoReminder=false;try{await mhStockSyncAgenda(r,owner,origin)}catch(e){r.stockAutoReminder=was;status.textContent='Impossible de retirer le rappel lié : vérifie l’agenda avant de supprimer.';busy(false);return}}
+    const before=origin.other;origin.other=before.filter(x=>x!==r);
     try{await mhSavePrivate();m.close();render()}
     catch(e){origin.other=before;status.textContent='Suppression non enregistrée.';busy(false)}
   });
   f.onsubmit=async ev=>{
     ev.preventDefault();if(save.disabled)return;
     if(!same()){status.textContent='Le carnet a changé. Rouvre le formulaire.';return}
-    const data=Object.fromEntries(Object.entries(inputs).map(([k,i])=>[k,i.value.trim()]));
+    const data={...Object.fromEntries(Object.entries(inputs).map(([k,i])=>[k,i.value.trim()])),...stockForm.read()};
     if(!data.name||!data.person){status.textContent='Indique la personne et le nom du traitement.';return}
     if(data.date&&data.end&&data.end<data.date){status.textContent='La date de fin doit suivre la date de début.';return}
+    if(data.stockEnabled&&mhStockProjection(data).state==='incomplete'){status.textContent='Vérifie le stock réel, la date de comptage, les jours choisis et la quantité prescrite.';return}
     const target=r||{id:uid(),group:'Traitements'},before=r?{...r}:null;
     Object.assign(target,data);if(!r)origin.other.push(target);busy(true);
-    try{await mhSavePrivate();m.close();render()}
+    try{await mhSavePrivate();if(target.stockAutoReminder||target.stockRef&&(before?.stockAutoReminder||target.stockAgendaId)){try{await mhStockSyncAgenda(target,owner,origin)}catch(e){alert('Traitement enregistré dans Santé. Rappel agenda à vérifier : '+e.message)}}m.close();render()}
     catch(e){if(r){for(let k of Object.keys(r))delete r[k];Object.assign(r,before)}else origin.other=origin.other.filter(x=>x!==target);status.textContent='Enregistrement impossible.';busy(false)}
   };
   m.showModal()
@@ -1521,9 +1618,11 @@ function mhOverviewNew(shell){
   if(agendaError||!agendaFoyer||agendaUser!==owner)btn(next,'↻ Charger les rendez-vous de l’agenda',async()=>{await agendaLoad();if(active==='Santé'&&health&&!$('modal').open)render()});
   if(agenda.length)el('small','Agenda : prochains rendez-vous sur 60 jours, une occurrence par série.',next,'mh-source');
   let todo=el('section',null,shell,'mh-priority mh-priority-peach');el('h3','📞 Rendez-vous à prendre',todo);
-  if(!pending.length&&!follow.length)el('p','Aucun rendez-vous à prendre.',todo,'mh-empty');
+  let stockDue=mhTreatmentRows(health,mhPerson,day()).filter(x=>x.state!=='history'&&x.r.stockEnabled).map(x=>({r:x.r,p:mhStockProjection(x.r)})).filter(x=>x.p.state==='ready'&&x.p.reminder<=day());
+  if(!pending.length&&!follow.length&&!stockDue.length)el('p','Aucun rendez-vous à prendre.',todo,'mh-empty');
   for(let r of pending)mhCardRow(todo,r.person,r.specialty||r.name||'Spécialiste',r.status==='Planifié'?'Date passée ou manquante · à vérifier':'À planifier','',()=>mhQuickEdit(r));
   for(let r of follow)mhCardRow(todo,r.person,r.specialty||r.name||'Suivi','Suivi prévu le '+fmt(r.end),'',()=>mhQuickEdit(null,r.person,r));
+  for(let {r,p} of stockDue)mhCardRow(todo,r.person,'Renouvellement · '+r.name,'Prendre rendez-vous · '+(p.last?'stock estimé jusqu’au '+fmt(p.last):'stock à vérifier'),'',()=>mhTreatmentEdit(r));
   mhTreatmentPanel(shell);
   let grid=el('div',null,shell,'mh-shortcuts');for(let [i,t,c] of [['📁','Documents','#f3e5ee'],['🩺','Praticiens','#e1ece0'],['💊','Pharmacie','#f7e8d8'],['💶','Remboursements','#e9e1f3']]){
     let b=btn(grid,'',()=>{htab=t;render()},'mh-shortcut');b.style.background=c;el('span',i,b);el('strong',t==='Praticiens'?'Mes spécialistes':t,b)
@@ -3283,7 +3382,7 @@ body.mb-authenticated main.landing #nav .sign span {font-size:44px!important;lin
 .mh-add-health{min-height:44px!important;width:100%!important;background:#b9638a!important;color:#fff!important}
 .mh-priority{display:grid;gap:8px;min-width:0;border-radius:17px;border:1px solid #e6d9df;background:#fff;padding:0 9px 10px}
 .mh-priority h3{margin:0 -9px!important;padding:12px;border-radius:16px 16px 0 0;color:#604c52;font-size:16px!important}
-.mh-priority-green h3{background:#e2edde}.mh-priority-peach h3{background:#f9e4d3}.mh-priority-lilac h3{background:#e9dff5}
+.mh-priority-green h3{background:#e2edde}.mh-priority-peach h3{background:#f9e4d3}.mh-priority-lilac h3{background:#e9dff5}.mh-stock-settings{border:1px solid #e6d9df;background:#faf5fa;border-radius:12px;padding:10px}.mh-stock-settings summary{font-weight:700;color:#79566a;cursor:pointer}.mh-stock-form{display:grid;gap:8px;margin-top:8px}.mh-stock-form[hidden]{display:none!important}.mh-stock-check{display:flex!important;align-items:center;gap:7px;min-width:0;font-size:13px!important}.mh-stock-check input{width:20px!important;height:20px!important;flex:0 0 20px;margin:0!important}.mh-stock-days{display:grid;grid-template-columns:repeat(auto-fit,minmax(68px,1fr));gap:5px}.mh-stock-days label{border:1px solid #dfd0e0;border-radius:8px;padding:6px;min-height:36px}
 .mh-appointment-row{display:flex!important;align-items:center;justify-content:flex-start;gap:9px;text-align:left!important;padding:9px!important;margin:0!important;width:100%!important;min-width:0!important;border:1px solid #ecdee5!important;background:#fff!important;color:#5e4552!important;border-radius:13px!important;box-shadow:none!important}
 .mh-appointment-info{display:grid;gap:3px;flex:1;min-width:0;white-space:normal!important;overflow-wrap:anywhere}
 .mh-appointment-info small{color:#816776!important;font-size:12px!important;white-space:normal}
