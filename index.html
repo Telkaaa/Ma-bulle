@@ -1311,6 +1311,7 @@ for(let [n,i] of ['Tous',...hp].map((n,i)=>[n,i])){
 }
 if(htab==='Accueil'){mhOverviewNew(shell);return}
 btn(shell,'← Retour au carnet',()=>{htab='Accueil';render()});el('h3',htab,shell);p=shell;if(htab==='Historique'){hlist(p,'notes',[['person','Personne','select',hp[0],hp],['name','Rubrique','text'],['detail','Information','textarea']],r=>true);return}
+if(htab==='Traitements'){mhTreatmentPanel(p,true);return}
 if(healthExtra(p))return;let person=hp.includes(htab)?htab:'';if(person||htab==='Rendez-vous'||htab==='Accueil'){let rows=health.records.filter(r=>(!person||r.person===person)&&(mhPerson==='Tous'||r.person===mhPerson));let latest={};for(let r of rows.filter(r=>r.status==='Effectué').sort((a,b)=>a.date.localeCompare(b.date)))latest[r.person+'|'+r.specialty]=r;let follow=Object.values(latest).filter(r=>r.end);if(htab==='Accueil'){healthOverview(p);el('p',follow.filter(r=>r.end<day()).length+' suivis à vérifier • '+rows.filter(r=>r.status!=='Effectué').length+' rendez-vous à prévoir',p);rows=follow}else{btn(p,'+ Consultation / rendez-vous',()=>editRecord(null,mhPerson==='Tous'?person:mhPerson));}let filter=el('input',null,p);filter.placeholder='Rechercher un praticien, une spécialité…';let list=el('div',null,p);function draw(){list.replaceChildren();for(let r of [...rows].sort((a,b)=>b.date.localeCompare(a.date)).filter(r=>JSON.stringify(r).toLowerCase().includes(filter.value.toLowerCase()))){let a=el('article',null,list);el('strong',r.person+' • '+r.specialty+' • '+r.name,a);el('small',r.date+' · '+r.status+(r.end?' · Suivi : '+r.end+(r.end<day()?' (à vérifier)':''):''),a);el('p',r.detail,a);btn(a,'Modifier',()=>editRecord(r,person));btn(a,'Supprimer',async()=>{if(confirm('Supprimer cette ligne ?')){health.records=health.records.filter(x=>x!==r);await hsave();render()}})}}filter.oninput=draw;draw();if(person){el('h3','Renseignements / allergies / opérations',p);hlist(p,'notes',[['person','Personne','select',person,hp],['name','Rubrique','text'],['detail','Information','textarea']],r=>r.person===person,{person})}return}
 if(htab==='Praticiens'){let edit=r=>mbContactForm({...r,organisme:r?.organisme||r?.name||'',notes:r?.notes||[r?.specialty,r?.city,r?.doctolib,r?.site].filter(Boolean).join(' · ')},async x=>{if(r)Object.assign(r,x);else health.practitioners.push(x);await hsave()});btn(p,'+ Ajouter un contact',()=>edit(null),'primary');for(let r of health.practitioners)mbContactCard(p,{...r,organisme:r.organisme||r.name},()=>edit(r),async()=>{if(confirm('Supprimer ce contact ?')){health.practitioners=health.practitioners.filter(x=>x!==r);await hsave();render()}})}else if(htab==='Antécédents')hlist(p,'family',[['name','Personne','text'],['detail','Antécédent','textarea'],['relation','Lien familial','text'],['branch','Branche','text']]);else if(htab==='Accès santé'){el('p','Enregistrez uniquement des liens, jamais vos identifiants ni mots de passe.',p);hlist(p,'other',[['name','Site','text'],['detail','Adresse du site','text']],r=>r.group===htab,{group:htab})}else hlist(p,'other',[['person','Personne','select',hp[0],hp],['name','Intitulé','text'],['date','Date','date'],['end','Échéance','date'],['detail','Informations / montant / résultat','textarea']],r=>r.group===htab,{group:htab});}
 
@@ -1423,6 +1424,78 @@ async function mhPublishAgenda(r,owner){
   r.agendaId=out.id;await agendaLoad()
 }
 let mhAgendaLoadAttempt=null;
+// Traitements : les saisies restent dans le carnet privé existant.
+function mhTreatmentState(r,today){
+  let start=String(r.date||''),end=String(r.end||'');
+  if(start&&end&&start>end)return 'verify';
+  if(end&&end<today)return 'history';
+  if(start&&start>today)return 'planned';
+  return start?'current':'verify'
+}
+function mhTreatmentRows(data,person,today){
+  const rank={current:0,planned:1,verify:2,history:3};
+  return (data.other||[]).filter(r=>r.group==='Traitements'&&(person==='Tous'||r.person===person))
+    .map(r=>({r,state:mhTreatmentState(r,today)}))
+    .sort((a,b)=>rank[a.state]-rank[b.state]||String(a.r.date||'').localeCompare(String(b.r.date||''))||String(a.r.person||'').localeCompare(String(b.r.person||''))||String(a.r.name||'').localeCompare(String(b.r.name||'')))
+}
+function mhTreatmentDescription(r,state){
+  const labels={current:'Période en cours',planned:'À partir du '+fmt(r.date),verify:'Dates à vérifier',history:'Période terminée'};
+  return [r.dose,r.schedule,labels[state],r.end?'Fin prévue : '+fmt(r.end):''].filter(Boolean).join(' · ')
+}
+function mhTreatmentEdit(r=null){
+  let m=$('modal');if(m.open)m.close();m.replaceChildren();let origin=health,owner=window.maBulleAgendaCloud?.user();
+  el('h2',r?'Modifier le traitement':'Ajouter un traitement',m);let f=el('form',null,m),inputs={};
+  function field(k,label,type,value,opts){
+    let wrap=el('label',label,f),i=el(opts?'select':type==='textarea'?'textarea':'input',null,wrap);
+    if(opts)for(let v of opts)el('option',v,i).value=v;
+    else if(type!=='textarea')i.type=type;
+    i.value=value??'';inputs[k]=i;return i
+  }
+  let people=[...new Set([...hp,r?.person].filter(Boolean))];
+  field('person','Personne','select',r?.person||(mhPerson==='Tous'?(hp.includes(accountView?.name)?accountView.name:hp[0]):mhPerson),people).required=true;
+  field('name','Nom du traitement','text',r?.name||'').required=true;
+  field('dose','Posologie prescrite','text',r?.dose||'').placeholder='Selon l’ordonnance';
+  field('schedule','Fréquence / horaires prescrits','text',r?.schedule||'').placeholder='Selon l’ordonnance';
+  field('date','Début de la période','date',r?r.date||'':day());
+  field('end','Fin prévue (facultative)','date',r?.end||'');
+  field('detail','Notes privées','textarea',r?.detail||'');
+  let status=el('small','',f);status.setAttribute('role','status');
+  let actions=el('div',null,f,'actions'),save=el('button','Enregistrer',actions,'primary');save.type='submit';let cancel=btn(actions,'Annuler',()=>m.close());
+  function same(){return health===origin&&window.maBulleAgendaCloud?.user()===owner&&(!r||origin.other.includes(r))}
+  function busy(value){save.disabled=value;cancel.disabled=value;if(remove)remove.disabled=value}
+  let remove=null;
+  if(r)remove=btn(actions,'Supprimer',async()=>{
+    if(save.disabled||!same()||!confirm('Supprimer ce suivi du carnet de santé ?'))return;
+    const before=origin.other;origin.other=before.filter(x=>x!==r);busy(true);
+    try{await mhSavePrivate();m.close();render()}
+    catch(e){origin.other=before;status.textContent='Suppression non enregistrée.';busy(false)}
+  });
+  f.onsubmit=async ev=>{
+    ev.preventDefault();if(save.disabled)return;
+    if(!same()){status.textContent='Le carnet a changé. Rouvre le formulaire.';return}
+    const data=Object.fromEntries(Object.entries(inputs).map(([k,i])=>[k,i.value.trim()]));
+    if(!data.name||!data.person){status.textContent='Indique la personne et le nom du traitement.';return}
+    if(data.date&&data.end&&data.end<data.date){status.textContent='La date de fin doit suivre la date de début.';return}
+    const target=r||{id:uid(),group:'Traitements'},before=r?{...r}:null;
+    Object.assign(target,data);if(!r)origin.other.push(target);busy(true);
+    try{await mhSavePrivate();m.close();render()}
+    catch(e){if(r){for(let k of Object.keys(r))delete r[k];Object.assign(r,before)}else origin.other=origin.other.filter(x=>x!==target);status.textContent='Enregistrement impossible.';busy(false)}
+  };
+  m.showModal()
+}
+function mhTreatmentPanel(parent,all=false){
+  const rows=mhTreatmentRows(health,mhPerson,day()),activeRows=rows.filter(x=>x.state!=='history'),history=rows.filter(x=>x.state==='history');
+  const panel=el('section',null,parent,'mh-priority mh-priority-lilac');
+  el('h3','💊 '+(all?'Traitements enregistrés':'Traitements à prendre'),panel);
+  btn(panel,'＋ Ajouter un traitement',()=>mhTreatmentEdit(),'primary mh-add-health');
+  if(!activeRows.length)el('p','Aucun traitement en cours ou à venir enregistré.',panel,'mh-empty');
+  for(const {r,state} of activeRows)mhCardRow(panel,r.person||'Personne à préciser',r.name||'Traitement',mhTreatmentDescription(r,state),'',()=>mhTreatmentEdit(r));
+  if(all&&history.length){
+    let past=el('details',null,panel);el('summary','Historique · '+history.length+' traitement(s)',past);
+    for(const {r,state} of history)mhCardRow(past,r.person||'Personne à préciser',r.name||'Traitement',mhTreatmentDescription(r,state),'',()=>mhTreatmentEdit(r))
+  }else if(!all)btn(panel,'Voir tous les traitements',()=>{htab='Traitements';render()});
+}
+
 function mhOverviewNew(shell){
   let owner=window.maBulleAgendaCloud?.user();
   if(owner&&(!agendaFoyer||agendaUser!==owner)&&mhAgendaLoadAttempt!==owner&&!agendaLoading&&accountAllowed('Notre agenda')){
@@ -1451,11 +1524,12 @@ function mhOverviewNew(shell){
   if(!pending.length&&!follow.length)el('p','Aucun rendez-vous à prendre.',todo,'mh-empty');
   for(let r of pending)mhCardRow(todo,r.person,r.specialty||r.name||'Spécialiste',r.status==='Planifié'?'Date passée ou manquante · à vérifier':'À planifier','',()=>mhQuickEdit(r));
   for(let r of follow)mhCardRow(todo,r.person,r.specialty||r.name||'Suivi','Suivi prévu le '+fmt(r.end),'',()=>mhQuickEdit(null,r.person,r));
+  mhTreatmentPanel(shell);
   let grid=el('div',null,shell,'mh-shortcuts');for(let [i,t,c] of [['📁','Documents','#f3e5ee'],['🩺','Praticiens','#e1ece0'],['💊','Pharmacie','#f7e8d8'],['💶','Remboursements','#e9e1f3']]){
     let b=btn(grid,'',()=>{htab=t;render()},'mh-shortcut');b.style.background=c;el('span',i,b);el('strong',t==='Praticiens'?'Mes spécialistes':t,b)
   }
   let other=el('details',null,shell,'mh-more');el('summary','Autres suivis et historique',other);
-  let sub=el('div',null,other,'mh-shortcuts');for(let t of ['Rendez-vous','Séances régulières','Traitements','Analyses','Vaccinations','Suivis','Historique','Bien-être',...(mhPerson==='Tous'||mhPerson==='Katell'?['Cycle']:[]),'Antécédents','Accès santé'])btn(sub,t,()=>{htab=t;render()},'mh-other-button')
+  let sub=el('div',null,other,'mh-shortcuts');for(let t of ['Rendez-vous','Séances régulières','Analyses','Vaccinations','Suivis','Historique','Bien-être',...(mhPerson==='Tous'||mhPerson==='Katell'?['Cycle']:[]),'Antécédents','Accès santé'])btn(sub,t,()=>{htab=t;render()},'mh-other-button')
 }
 
 function healthOverview(p){let a=el('article',null,p);el('strong','🌸 Mes repères santé',a);let rows=health.other||[];el('p',rows.filter(r=>r.group==='Pharmacie'&&r.end&&r.end<=healthFuture(30)).length+' produit(s) à vérifier • '+rows.filter(r=>r.group==='Remboursements'&&healthBalance(r)>0).length+' remboursement(s) à vérifier',a);for(let t of ['Séances régulières','Bien-être','Cycle','Pharmacie','Remboursements','Analyses'])btn(a,t,()=>{htab=t;render()});}
@@ -1468,7 +1542,7 @@ function healthExtra(p){let f=(k,l,t='text',v='',o)=>[k,l,t,v,o],person=f('perso
 'Pharmacie':[name,f('category','Catégorie'),f('quantity','Quantité'),f('location','Emplacement'),f('date','Date d’ouverture','date'),f('end','Péremption','date'),detail],
 'Documents':[person,name,date,f('type','Type de document'),f('practitioner','Praticien'),f('location','Emplacement du fichier (hors application)'),end,detail],
 'Remboursements':[person,date,name,f('paid','Montant payé (€)','number'),f('cpam','CPAM reçue (€)','number'),f('mutuelle','Mutuelle reçue (€)','number'),f('expected','Remboursement attendu (€)','number'),f('status','Statut','select','En attente',['En attente','Partiel','Soldé']),detail],
-'Vaccinations':[person,name,date,end,detail], 'Traitements':[person,name,f('dose','Posologie prescrite'),date,end,detail],
+'Vaccinations':[person,name,date,end,detail],
 'Séances régulières':[person,name,f('weekday','Jour','select','Mardi',['Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi','Dimanche']),f('time','Heure à confirmer','time'),f('location','Lieu'),f('status','Statut','select','Active',['Active','Suspendue']),detail]};if(!fields[htab])return false;
 if(htab==='Séances régulières'){el('p','Ajoutez vos séances hebdomadaires. Horaires, lieu et exceptions à renseigner. Pas de publication automatique dans l’agenda.',p);}
 if(htab==='Bien-être')el('p','Suivi libre, sans objectif ni rappel de poids.',p);
@@ -3209,7 +3283,7 @@ body.mb-authenticated main.landing #nav .sign span {font-size:44px!important;lin
 .mh-add-health{min-height:44px!important;width:100%!important;background:#b9638a!important;color:#fff!important}
 .mh-priority{display:grid;gap:8px;min-width:0;border-radius:17px;border:1px solid #e6d9df;background:#fff;padding:0 9px 10px}
 .mh-priority h3{margin:0 -9px!important;padding:12px;border-radius:16px 16px 0 0;color:#604c52;font-size:16px!important}
-.mh-priority-green h3{background:#e2edde}.mh-priority-peach h3{background:#f9e4d3}
+.mh-priority-green h3{background:#e2edde}.mh-priority-peach h3{background:#f9e4d3}.mh-priority-lilac h3{background:#e9dff5}
 .mh-appointment-row{display:flex!important;align-items:center;justify-content:flex-start;gap:9px;text-align:left!important;padding:9px!important;margin:0!important;width:100%!important;min-width:0!important;border:1px solid #ecdee5!important;background:#fff!important;color:#5e4552!important;border-radius:13px!important;box-shadow:none!important}
 .mh-appointment-info{display:grid;gap:3px;flex:1;min-width:0;white-space:normal!important;overflow-wrap:anywhere}
 .mh-appointment-info small{color:#816776!important;font-size:12px!important;white-space:normal}
