@@ -1475,7 +1475,7 @@ function healthPage(p){if(!mhVaultState.loaded){mhVaultLoading(p);return}if(!hea
 let shell=el('div',null,p,'mb-health mh-simple');p.append(settings);
 let tabs=el('div',null,shell,'mh-profile-tabs');
 for(let [n,i] of ['Tous',...hp].map((n,i)=>[n,i])){
-  let b=btn(tabs,'',()=>{mhPerson=n;if(htab!=='Antécédents'||!mhAntecedentAllowed(n))htab='Accueil';render()},'mh-profile');b.style.background=['#eee5dc','#f5dce7','#dce9f5','#dcebdc','#e9def5'][i];b.setAttribute('aria-pressed',String(mhPerson===n));mhAvatar(b,n,true);el('strong',n,b)
+  let b=btn(tabs,'',()=>{mhPerson=n;mhCompactView='all';if(htab!=='Antécédents'||!mhAntecedentAllowed(n))htab='Accueil';render()},'mh-profile');b.style.setProperty('--mh-profile-tone',['#eee5dc','#f5dce7','#dce9f5','#dcebdc','#e9def5'][i]);b.setAttribute('aria-pressed',String(mhPerson===n));mhAvatar(b,n,true);let label=el('span',null,b,'mh-profile-label');el('strong',n,label);mhReviewBadge(label,n)
 }
 mhTodoProject(health);
 if(htab==='Antécédents'&&!mhAntecedentAllowed(mhPerson))htab='Accueil';
@@ -1486,7 +1486,7 @@ if(mhAntecedentAllowed(mhPerson)){
 }
 if(htab==='Antécédents'){mhAntecedentPanel(shell);return}
 if(htab==='Mes grossesses'){mhPregPanel(shell);return}
-if(htab==='Accueil'){mhBloodPanel(shell);mhOverviewNew(shell);return}
+if(htab==='Accueil'){mhOverviewNew(shell);return}
 btn(shell,'← Retour au carnet',()=>{htab='Accueil';render()});el('h3',htab,shell);p=shell;if(htab==='Historique'){hlist(p,'notes',[['person','Personne','select',hp[0],hp],['name','Rubrique','text'],['detail','Information','textarea']],r=>true);return}
 if(htab==='Traitements'){mhTreatmentPanel(p,true);return}
 if(healthExtra(p))return;let person=hp.includes(htab)?htab:'';if(person||htab==='Rendez-vous'||htab==='Accueil'){let rows=health.records.filter(r=>(!person||r.person===person)&&(mhPerson==='Tous'||r.person===mhPerson));let latest={};for(let r of rows.filter(r=>r.status==='Effectué').sort((a,b)=>a.date.localeCompare(b.date)))latest[r.person+'|'+r.specialty]=r;let follow=Object.values(latest).filter(r=>r.end);if(htab==='Accueil'){healthOverview(p);el('p',follow.filter(r=>r.end<day()).length+' suivis à vérifier • '+rows.filter(r=>r.status!=='Effectué').length+' rendez-vous à prévoir',p);rows=follow}else{btn(p,'+ Consultation / rendez-vous',()=>editRecord(null,mhPerson==='Tous'?person:mhPerson));}let filter=el('input',null,p);filter.placeholder='Rechercher un praticien, une spécialité…';let list=el('div',null,p);function draw(){list.replaceChildren();for(let r of [...rows].sort((a,b)=>b.date.localeCompare(a.date)).filter(r=>JSON.stringify(r).toLowerCase().includes(filter.value.toLowerCase()))){let a=el('article',null,list);el('strong',r.person+' • '+r.specialty+' • '+r.name,a);el('small',r.date+' · '+r.status+(r.end?' · Suivi : '+r.end+(r.end<day()?' (à vérifier)':''):''),a);el('p',r.detail,a);btn(a,'Modifier',()=>editRecord(r,person));btn(a,'Supprimer',()=>mhTodoDeleteRecord(r))}}filter.oninput=draw;draw();if(person){el('h3','Renseignements / allergies / opérations',p);hlist(p,'notes',[['person','Personne','select',person,hp],['name','Rubrique','text'],['detail','Information','textarea']],r=>r.person===person,{person})}return}
@@ -1846,7 +1846,7 @@ function mhHistoryPanel(shell,rows){
  }
  append(4)
 }
-let mhCompactView='next';
+let mhCompactView='all';
 function mhCompactCards(shell,sections){
  const tabs=el('div',null,shell,'mh-mini-tabs'),body=el('div',null,shell,'mh-mini-body'),buttons=[],panels=[];
  for(const item of sections){
@@ -1865,14 +1865,14 @@ function mhCompactCards(shell,sections){
 function mhScopeRows(data,person,date,now=new Date()){
   let scope=(data.records||[]).filter(r=>person==='Tous'||r.person===person),key=r=>mhNorm(r.person)+'|'+mhNorm(r.specialty||r.name);
   let upcoming=scope.filter(r=>r.status==='Planifié'&&r.date&&r.date>=date&&!mhRecordHasPassed(r,now)).sort((a,b)=>(a.date+' '+(a.time||'')).localeCompare(b.date+' '+(b.time||'')));
-  let pending=scope.filter(r=>r.status==='À prévoir'||(r.status==='Planifié'&&!r.date));
+  let pending=scope.filter(r=>r.status==='À prévoir');
   let latest=new Map();for(let x of scope.filter(r=>r.status==='Effectué').sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))))latest.set(key(x),x);
   let follow=[...latest.values()].filter(r=>r.end&&!scope.some(x=>x!==r&&['À prévoir','Planifié'].includes(x.status)&&key(x)===key(r))).sort((a,b)=>a.end.localeCompare(b.end));
   return {scope,upcoming,pending,follow}
 }
 function mhAgendaEntries(person,now=new Date()){
   if(agendaUser!==window.maBulleAgendaCloud?.user()||!agendaFoyer)return [];
-  let start=new Date(now);start.setHours(0,0,0,0);let end=agendaShift(start,60),oldFilter=agendaFilter,oldCat=agendaCat,rows=[];
+  let start=new Date(now);start.setHours(0,0,0,0);let end=agendaShift(start,367),oldFilter=agendaFilter,oldCat=agendaCat,rows=[];
   try{agendaFilter='';agendaCat='Santé';rows=agendaOccurrences(start,end)}finally{agendaFilter=oldFilter;agendaCat=oldCat}
   let seen=new Set();return rows.filter(r=>mhAgendaHealthEligible(r,person)&&!mhAgendaHasPassed(r,now)&&!seen.has(r.id)&&(seen.add(r.id),true))
 }
@@ -1886,7 +1886,7 @@ function mhRegularSessions(person,now){
 }
 function mhDateLabel(d,t=''){return (d?fmt(d):'Date à préciser')+(t?' · '+t:'')}
 function mhCardRow(parent,person,title,subtitle,source,onClick){
-  let row=btn(parent,'',onClick,'mh-appointment-row');mhAvatar(row,person);let box=el('span',null,row,'mh-appointment-info');el('strong',person+' · '+title,box);el('small',subtitle,box);if(source)el('small',source,box,'mh-source');el('span','›',row,'mh-arrow');return row
+  let row=btn(parent,'',onClick,'mh-appointment-row');let showPerson=mhPerson==='Tous'||person!==mhPerson;if(showPerson)mhAvatar(row,person);let box=el('span',null,row,'mh-appointment-info');el('strong',(showPerson?person+' · ':'')+title,box);el('small',[subtitle,source].filter(Boolean).join(' · '),box);el('span','›',row,'mh-arrow');return row
 }
 function mhAgendaMatch(a,r,date){
   return (a.id&&r.agendaId===a.id&&day(a.occ)===date)||(a.personne===r.person&&day(a.occ)===date&&[r.specialty,r.name].filter(Boolean).some(v=>mhNorm(a.titre)===mhNorm(v)||mhNorm(a.titre).includes(mhNorm(v))))
@@ -2040,10 +2040,10 @@ function mhPractitionerEdit(r){
 // Uniquement un compteur privé sur cet appareil, sans patient, praticien, motif ni note.
 const mhTodoCache=new Map(),mhTodoLoads=new Set();
 function mhTodoOwner(){return window.maBulleAgendaCloud?.user()||null}
-function mhTodoKey(owner){return 'mb-health-todo-count-v1:'+owner}
-function mhTodoIsPending(r){return r.status==='À prévoir'||(r.status==='Planifié'&&!r.date)}
+function mhTodoKey(owner){return 'mb-health-todo-count-v2:'+owner}
+function mhTodoIsPending(r){return r.status==='À prévoir'}
 function mhTodoCount(data){
- const rows=mhScopeRows(data,'Tous',day());return rows.pending.length+rows.follow.length
+ const rows=mhScopeRows(data,'Tous',day());return rows.pending.length
 }
 function mhTodoProject(data,owner=mhTodoOwner()){
  if(!owner||owner!==mhTodoOwner()||!data||!accountAllowed('Santé'))return;
@@ -2438,49 +2438,185 @@ function mhTreatmentPanel(parent,all=false,embedded=false){
   }else if(!all)btn(panel,'Voir tous les traitements',()=>{htab='Traitements';render()});
 }
 
+// Une vérification manuelle du carnet ne constitue pas un avis médical.
+const mhProfileReviewGroup='Vérification profil santé',mhGroupReviewGroup='Vérification suivi santé';
+const mhHealthExpandedGroups=new Set();
+function mhSixMonths(d=new Date()){
+ let x=new Date(d),n=x.getDate();x.setDate(1);x.setMonth(x.getMonth()+6);x.setDate(Math.min(n,new Date(x.getFullYear(),x.getMonth()+1,0).getDate()));return x
+}
+function mhReviewNorm(value){return mhNorm(value).replace(/[^a-z0-9]+/g,' ').trim()}
+function mhReviewCanonical(value){
+ if(Array.isArray(value))return value.map(mhReviewCanonical);
+ if(value&&typeof value==='object'){
+  const out={};for(const k of Object.keys(value).sort()){
+   if(['todoReminderSyncPending','todoAgendaId','todoReminderRef','stockAgendaId','treatmentAgendaSynced','treatmentAgendaIds'].includes(k))continue;
+   const v=value[k];out[k]=typeof v==='string'&&['photo','fileData'].includes(k)?[v.length,v.slice(0,40),v.slice(-40)]:mhReviewCanonical(v)
+  }return out
+ }return value
+}
+function mhReviewSignature(data,person){
+ const relevant=r=>r&&(r.person===person||(r.group===mhPregGroup&&r.child===person));
+ const groups=[(data.records||[]).filter(relevant),(data.notes||[]).filter(relevant),(data.family||[]).filter(relevant),(data.other||[]).filter(r=>relevant(r)&&![mhProfileReviewGroup,mhGroupReviewGroup].includes(r.group))];
+ const linked=new Set(groups.flat().map(r=>r.practitionerId).filter(Boolean));groups.push((data.practitioners||[]).filter(r=>r.person===person||linked.has(r.id)));
+ let h=2166136261,j=0x9e3779b9;const str=JSON.stringify(groups.map(rows=>rows.map(r=>JSON.stringify(mhReviewCanonical(r))).sort()));
+ for(let i=0;i<str.length;i++){let c=str.charCodeAt(i);h=Math.imul(h^c,16777619);j=Math.imul(j^c,1597334677)}
+ return 'v1:'+(h>>>0).toString(16)+':'+(j>>>0).toString(16)
+}
+function mhProfileReviewState(data,person){
+ const r=(data.other||[]).find(x=>x.group===mhProfileReviewGroup&&x.person===person);
+ return {record:r||null,state:!r?'never':r.needsReview||r.signature!==mhReviewSignature(data,person)?'changed':'current'}
+}
+function mhReviewLabel(state){return state==='current'?'✓ À jour':state==='changed'?'● À revoir':'○ À vérifier'}
+async function mhProfileReviewSet(person,checked,button){
+ if(!hp.includes(person)||!health)return;const origin=health,owner=mhArchiveOwner();button.disabled=true;
+ try{
+  const old=mhProfileReviewState(origin,person).record;
+  const r={...(old||{id:uid(),group:mhProfileReviewGroup,person}),...(checked?{reviewedAt:new Date().toISOString(),signature:mhReviewSignature(origin,person),needsReview:false}:{needsReview:true})};
+  await mhArchiveWrite(origin,owner,rows=>[...rows.filter(x=>!(x.group===mhProfileReviewGroup&&x.person===person)),r]);
+  if(mhArchiveSame(origin,owner))render()
+ }catch(e){button.disabled=false;alert('Vérification non enregistrée : '+e.message)}
+}
+function mhReviewBadge(parent,person){
+ if(person==='Tous'){
+  let n=hp.filter(p=>mhProfileReviewState(health,p).state==='current').length;el('small',n+'/'+hp.length+' à jour',parent,'mh-profile-status mh-profile-total');return
+ }
+ let status=mhProfileReviewState(health,person).state;el('small',mhReviewLabel(status),parent,'mh-profile-status mh-review-'+status)
+}
+function mhProfileReviewPanel(shell){
+ const panel=el('section',null,shell,'mh-review-banner');
+ if(mhPerson==='Tous'){
+  let states=hp.map(p=>[p,mhProfileReviewState(health,p).state]),n=states.filter(([,status])=>status==='current').length;panel.dataset.state=n===hp.length?'current':'never';
+  const info=el('div',null,panel,'mh-review-info');el('strong',n===hp.length?'✓ Tous les profils sont à jour':n+' sur '+hp.length+' profils vérifiés',info);
+  el('small',n===hp.length?'Informations vérifiées manuellement.':'À vérifier : '+states.filter(([,st])=>st!=='current').map(([p])=>p).join(', ')+'.',info);
+  let pr=el('progress',null,panel,'mh-review-progress');pr.max=hp.length;pr.value=n;pr.setAttribute('aria-label',n+' profils vérifiés');
+  return
+ }
+ const {record,state}=mhProfileReviewState(health,mhPerson);panel.dataset.state=state;
+ const info=el('div',null,panel,'mh-review-info');el('strong',state==='current'?'✓ Profil à jour':state==='changed'?'● Profil à revoir':'○ Profil à vérifier',info);
+ const date=record?.reviewedAt&&Number.isFinite(Date.parse(record.reviewedAt))?fmt(day(new Date(record.reviewedAt))):'';
+ el('small',state==='current'?'Vérifié le '+date+' · informations du carnet.':state==='changed'?'Carnet modifié ou à revoir'+(date?' · dernière vérification '+date:'')+'.':'Valide les informations après les avoir relues. Les RDV à prendre restent distincts.',info);
+ let actions=el('div',null,panel,'mh-review-actions'),b=btn(actions,state==='current'?'↻ Revérifier':'✓ Marquer à jour',()=>mhProfileReviewSet(mhPerson,true,b),'mh-review-check');
+ if(state==='current'){let undo=btn(actions,'À revoir',()=>mhProfileReviewSet(mhPerson,false,undo),'mh-review-undo')}
+}
+function mhHealthGroupKey(person,title){return person+'|'+(mhReviewNorm(title)||'suivi')}
+function mhHealthGroupReview(data,group){return (data.other||[]).find(r=>r.group===mhGroupReviewGroup&&r.person===group.person&&r.specialtyKey===group.key)}
+function mhHealthGroupStatus(data,group,now=new Date()){
+ let today=day(now),horizon=day(mhSixMonths(now)),next=group.upcoming[0],follow=group.follow,review=mhHealthGroupReview(data,group);
+ if(group.pending.length)return {key:'todo',label:'À prendre',date:group.pending[0].date||''};
+ if(next&&next.date<=horizon)return {key:'next',label:'À venir',date:next.date};
+ if(group.incomplete.length)return {key:'unknown',label:'Date à compléter',date:''};
+ if(follow?.end&&follow.end<=horizon)return {key:'unknown',label:'Suivi à prévoir',date:follow.end};
+ if(next&&next.date>horizon)return {key:'ok',label:'À jour · RDV programmé',date:next.date};
+ if(follow?.end&&follow.end>horizon)return {key:'ok',label:'À jour jusqu’au',date:follow.end};
+ if(review?.until&&review.until>=today)return {key:'ok',label:'À jour jusqu’au',date:review.until};
+ return {key:'unknown',label:'À vérifier',date:review?.until||''}
+}
+function mhHealthGroups(data,person,now,agendaUpcoming,agendaPast,sessions=[]){
+ const scope=(data.records||[]).filter(r=>person==='Tous'||r.person===person),map=new Map(),recordMap=new Map(),mergedAgenda=new Set();
+ function ensure(who,title){const key=mhHealthGroupKey(who,title);if(!map.has(key))map.set(key,{key,person:who,title:title||'Suivi santé',aliases:new Set([mhReviewNorm(title)]),records:[],pending:[],upcoming:[],past:[],incomplete:[],follow:null});return map.get(key)}
+ for(let r of scope){
+  let g=ensure(r.person||'Personne à préciser',r.specialty||r.name||'Suivi santé');g.records.push(r);recordMap.set(r,g);
+  for(let alias of [r.specialty,r.name]){let n=mhReviewNorm(alias);if(n)g.aliases.add(n)}
+ }
+ function pick(who,title,id=null){
+  let candidates=[...map.values()].filter(g=>g.person===who),n=mhReviewNorm(title);
+  if(id){let linked=candidates.filter(g=>g.records.some(r=>r.agendaId===id));if(linked.length===1)return linked[0]}
+  let exact=candidates.filter(g=>g.aliases.has(n));if(exact.length===1)return exact[0];
+  let partial=candidates.filter(g=>[...g.aliases].some(a=>a.length>=5&&(n.startsWith(a+' ')||n.endsWith(' '+a))));
+  return partial.length===1?partial[0]:ensure(who,title)
+ }
+ const today=day(now),asc=(a,b)=>(a.date+' '+(a.time||'')).localeCompare(b.date+' '+(b.time||'')),sameTime=(a,b)=>!a.time||!b.time||a.time.slice(0,5)===b.time.slice(0,5);
+ for(let [r,g] of recordMap){
+  let row={person:g.person,title:r.specialty||r.name||g.title,date:r.date||'',time:r.time||'',sub:mhDateLabel(r.date,r.time),source:'',record:r,click:()=>mhQuickEdit(r)};
+  if(r.status==='À prévoir')g.pending.push(r);
+  else if(r.status==='Planifié'&&!r.date)g.incomplete.push(r);
+  else if(r.status==='Planifié'&&r.date>=today&&!mhRecordHasPassed(r,now))g.upcoming.push(row);
+  else if((r.status==='Effectué'&&(!r.date||r.date<=today))||(r.status==='Planifié'&&mhRecordHasPassed(r,now))){row.source=r.status==='Effectué'?'Effectué':'Date passée · à confirmer';g.past.push(row)}
+ }
+ function addAgenda(a,past){
+  let g=pick(a.personne,a.titre,a.id),date=day(a.occ),time=a.journee_entiere?'':a.occ.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
+  let rows=past?g.past:g.upcoming;
+  const linked=rows.find(x=>x.record?.agendaId===a.id&&x.date===date);if(linked){mergedAgenda.add(linked);return}
+  const matches=rows.filter(x=>x.date===date&&sameTime(x,{time})&&x.record&&!mergedAgenda.has(x));
+  if(matches.length===1){mergedAgenda.add(matches[0]);return}
+  if(rows.some(x=>x.agendaId===a.id&&x.date===date&&x.time===time))return;
+  rows.push({person:g.person,title:a.titre,date,time,sub:mhDateLabel(date,time),source:past?'Agenda · date passée':'Agenda',agendaId:a.id,click:()=>agendaDetails(a)})
+ }
+ for(let a of agendaUpcoming)addAgenda(a,false);for(let a of agendaPast)addAgenda(a,true);
+ for(let x of sessions){
+  let g=pick(x.r.person,x.r.name),time=x.time||'';
+  if(!g.upcoming.some(a=>a.date===x.date&&sameTime(a,{time})))g.upcoming.push({person:g.person,title:x.r.name||g.title,date:x.date,time,sub:mhDateLabel(x.date,time),source:'Séance régulière',click:()=>{htab='Séances régulières';render()}})
+ }
+ for(let g of map.values()){
+  g.pending.sort((a,b)=>String(a.date||'').localeCompare(String(b.date||'')));g.upcoming.sort(asc);g.past.sort((a,b)=>asc(b,a));
+  let last=g.records.filter(r=>r.status==='Effectué').sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')))[0];g.follow=last?.end?last:null;
+  g.status=mhHealthGroupStatus(data,g,now)
+ }
+ const order={todo:0,next:1,unknown:2,ok:3};
+ return [...map.values()].sort((a,b)=>order[a.status.key]-order[b.status.key]||String(a.status.date||'').localeCompare(String(b.status.date||''))||a.title.localeCompare(b.title,'fr'))
+}
+async function mhHealthGroupMark(g,b){
+ if(!hp.includes(g.person)||!health)return;const origin=health,owner=mhArchiveOwner();b.disabled=true;
+ try{await mhArchiveWrite(origin,owner,rows=>[...rows.filter(r=>!(r.group===mhGroupReviewGroup&&r.person===g.person&&r.specialtyKey===g.key)),{id:uid(),group:mhGroupReviewGroup,person:g.person,specialtyKey:g.key,reviewedAt:day(),until:day(mhSixMonths())}]);if(mhArchiveSame(origin,owner))render()}
+ catch(e){b.disabled=false;alert('Vérification non enregistrée : '+e.message)}
+}
+function mhHealthGroupCard(parent,g){
+ const details=el('details',null,parent,'mh-follow-card');details.dataset.state=g.status.key;details.open=mhHealthExpandedGroups.has(g.key);
+ details.ontoggle=()=>{if(details.isConnected){if(details.open)mhHealthExpandedGroups.add(g.key);else mhHealthExpandedGroups.delete(g.key)}};
+ let summary=el('summary',null,details,'mh-follow-summary'),icon=el('span',g.status.key==='ok'?'🟢':g.status.key==='next'?'🟠':g.status.key==='todo'?'🔴':'⚪',summary,'mh-follow-dot');icon.setAttribute('aria-hidden','true');
+ let text=el('span',null,summary,'mh-follow-text');el('strong',g.title,text);
+ let sub=g.status.label+(g.status.date?' · '+fmt(g.status.date):'');if(g.pending.length>1)sub=g.pending.length+' RDV à prendre'+(g.status.date?' · '+fmt(g.status.date):'');el('small',sub,text,'mh-follow-status');
+ if(g.pending.length&&g.upcoming.length)el('small',g.upcoming.length+' RDV programmé(s) aussi',text);
+ el('span','⌄',summary,'mh-follow-chevron');
+ const body=el('div',null,details,'mh-follow-body');
+ if(g.pending.length){el('h4','À prendre',body);for(let r of g.pending)mhBookingRow(body,r,r.specialty||r.name||g.title,'À planifier'+(r.date?' · Pour le '+fmt(r.date):'')+(r.todoReminderDate?' · Rappel '+fmt(r.todoReminderDate):'')+(r.todoReminderSyncPending?' · Agenda à vérifier':''),'',open=>mhQuickEdit(r,'',null,open))}
+ if(g.incomplete.length){el('h4','Dates à compléter',body);for(let r of g.incomplete)mhCardRow(body,g.person,r.specialty||r.name||g.title,'Programmé sans date','',()=>mhQuickEdit(r))}
+ if(g.upcoming.length){el('h4','Rendez-vous programmés',body);for(let x of g.upcoming)mhCardRow(body,x.person,x.title,x.sub,x.source,x.click)}
+ if(g.follow?.end)el('small','Date du prochain suivi renseignée : '+fmt(g.follow.end),body,'mh-follow-hint');
+ el('h4','Historique'+(g.past.length?' ('+g.past.length+')':''),body);
+ if(!g.past.length)el('small','Aucun rendez-vous passé enregistré.',body,'mh-follow-hint');
+ for(let x of g.past.slice(0,3))mhCardRow(body,x.person,x.title,x.sub,x.source,x.click);
+ if(g.past.length>3){let more=el('details',null,body,'mh-follow-history');el('summary','Voir les '+(g.past.length-3)+' autres rendez-vous',more);for(let x of g.past.slice(3))mhCardRow(more,x.person,x.title,x.sub,x.source,x.click)}
+ const actions=el('div',null,body,'mh-follow-actions'),template=g.records.find(r=>r.status==='À prévoir')||g.records.find(r=>r.id&&r.practitionerId)||g.records.slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')))[0]||{person:g.person,specialty:g.title};
+ const booking=mhBookingData(template);
+ if(booking.url)mhBookingLink(actions,booking.url,'Prendre RDV ↗');
+ else if(booking.tel){let a=el('a','Appeler',actions,'mh-booking-action');a.href='tel:'+booking.tel}
+ btn(actions,'＋ Enregistrer un RDV',()=>mhQuickEdit(null,g.person,{...template,person:g.person,specialty:template.specialty||g.title},!booking.url&&!booking.tel),'primary');
+ if(hp.includes(g.person)&&!g.pending.length&&!g.upcoming.length&&!g.incomplete.length&&(!g.follow?.end||g.follow.end>day(mhSixMonths()))){let b=btn(actions,'✓ À jour pour 6 mois',()=>mhHealthGroupMark(g,b),'mh-follow-check')}
+}
+
 function mhOverviewNew(shell){
-  let owner=window.maBulleAgendaCloud?.user();
-  if(owner&&(!agendaFoyer||agendaUser!==owner)&&mhAgendaLoadAttempt!==owner&&!agendaLoading&&accountAllowed('Notre agenda')){
-    mhAgendaLoadAttempt=owner;queueMicrotask(async()=>{if(active!=='Santé'||window.maBulleAgendaCloud?.user()!==owner)return;await agendaLoad();if(active==='Santé'&&health&&!$('modal').open&&window.maBulleAgendaCloud?.user()===owner)render()})
-  }
-  let bar=el('div',null,shell,'mh-overview-head');el('h3',mhPerson==='Tous'?'Mon suivi familial':'Le suivi de '+mhPerson,bar);
-  btn(bar,'＋ Ajouter un suivi santé',()=>mhQuickEdit(),'primary mh-add-health');
-  let now=new Date(),{upcoming,pending,follow}=mhScopeRows(health,mhPerson,day(now),now),agenda=mhAgendaEntries(mhPerson,now);
-  let dated=[];
-  for(let r of upcoming)dated.push({date:r.date,time:r.time||'',person:r.person,title:r.specialty||r.name||'Rendez-vous',sub:mhDateLabel(r.date,r.time),source:'',click:()=>mhQuickEdit(r)});
-  for(let a of agenda)if(!upcoming.some(r=>mhAgendaMatch(a,r,r.date))){
-    let d=day(a.occ),t=a.journee_entiere?'':a.occ.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
-    dated.push({date:d,time:t,person:a.personne,title:a.titre,sub:mhDateLabel(d,t),source:'Agenda',click:()=>agendaDetails(a)})
-  }
-  for(let x of mhRegularSessions(mhPerson,new Date()))if(!agenda.some(a=>mhAgendaMatch(a,x.r,x.date))&&!upcoming.some(r=>r.person===x.r.person&&r.date===x.date&&[r.name,r.specialty].some(v=>mhNorm(v)===mhNorm(x.r.name)))){
-    dated.push({date:x.date,time:x.time,person:x.r.person,title:x.r.name||'Séance régulière',sub:mhDateLabel(x.date,x.time)+(x.r.location?' · '+x.r.location:''),source:'Séance régulière',click:()=>{htab='Séances régulières';render()}})
-  }
-  dated.sort((a,b)=>(a.date+' '+a.time).localeCompare(b.date+' '+b.time));
-  let stockDue=mhTreatmentRows(health,mhPerson,day(now)).filter(x=>x.state!=='history'&&x.r.stockEnabled).map(x=>({r:x.r,p:mhStockProjection(x.r)})).filter(x=>x.p.state==='ready'&&x.p.reminder<=day(now));
-  const pendingCount=pending.length+follow.length+stockDue.length,treatmentCount=mhTreatmentRows(health,mhPerson,day(now)).filter(x=>x.state!=='history').length;
-  mhCompactCards(shell,[
-    {key:'next',icon:'📅',label:'Prochains RDV',count:dated.length,draw:next=>{
-      if(!dated.length)el('p','Aucun rendez-vous à venir pour le moment.',next,'mh-empty');
-      for(let x of dated.slice(0,3))mhCardRow(next,x.person,x.title,x.sub,x.source,x.click);
-      if(dated.length>3){let rest=el('details',null,next);el('summary','Voir '+(dated.length-3)+' autre(s) rendez-vous',rest);for(let x of dated.slice(3))mhCardRow(rest,x.person,x.title,x.sub,x.source,x.click)}
-      if(agendaError||!agendaFoyer||agendaUser!==owner)btn(next,'↻ Charger les rendez-vous de l’agenda',async()=>{await agendaLoad();if(active==='Santé'&&health&&!$('modal').open)render()},'mh-compact-more');
-      if(agenda.length)el('small','Agenda : une occurrence par série sur 60 jours.',next,'mh-source')
-    }},
-    {key:'todo',icon:'📞',label:'RDV à prendre',count:pendingCount,draw:todo=>{
-      if(!pendingCount)el('p','Aucun rendez-vous à prendre.',todo,'mh-empty');
-      for(let r of pending)mhBookingRow(todo,r,r.specialty||r.name||'Spécialiste',(r.status==='Planifié'?'Date à vérifier':'À planifier')+(r.todoReminderDate?' · Rappel '+fmt(r.todoReminderDate):'')+(r.todoReminderSyncPending?' · Agenda à vérifier':''),'',open=>mhQuickEdit(r,'',null,open));
-      for(let r of follow)mhBookingRow(todo,r,r.specialty||r.name||'Suivi','Suivi prévu le '+fmt(r.end),'',open=>mhQuickEdit(null,r.person,r,open));
-      for(let {r,p} of stockDue)mhBookingRow(todo,r,'Renouvellement · '+r.name,'Prendre rendez-vous · '+(p.last?'stock estimé jusqu’au '+fmt(p.last):'stock à vérifier'),'',open=>mhTreatmentEdit(r,open))
-    }},
-    {key:'treatment',icon:'💊',label:'Traitements',count:treatmentCount,draw:pane=>mhTreatmentPanel(pane,false,true)}
-  ]);
-  mhPregShortcut(shell);
-  let grid=el('div',null,shell,'mh-shortcuts');for(let [i,t,c] of [['📁','Documents','#f3e5ee'],['🩺','Praticiens','#e1ece0'],['💊','Pharmacie','#f7e8d8'],['💶','Remboursements','#e9e1f3']]){
-    let b=btn(grid,'',()=>{htab=t;render()},'mh-shortcut');b.style.background=c;el('span',i,b);el('strong',t==='Praticiens'?'Mes spécialistes':t,b)
-  }
-  let other=el('details',null,shell,'mh-more');el('summary','Autres suivis et renseignements',other);
-  let sub=el('div',null,other,'mh-shortcuts');for(let t of ['Rendez-vous','Séances régulières','Analyses','Vaccinations','Suivis','Historique','Bien-être',...(mhPerson==='Tous'||mhPerson==='Katell'?['Cycle']:[]),'Accès santé'])btn(sub,t,()=>{htab=t;render()},'mh-other-button')
-  mhHistoryPanel(shell,mhHistoryEntries(health,mhPerson,now,mhAgendaHistory(mhPerson,now)));
+ let owner=window.maBulleAgendaCloud?.user();
+ if(owner&&(!agendaFoyer||agendaUser!==owner)&&mhAgendaLoadAttempt!==owner&&!agendaLoading&&accountAllowed('Notre agenda')){
+  mhAgendaLoadAttempt=owner;queueMicrotask(async()=>{if(active!=='Santé'||window.maBulleAgendaCloud?.user()!==owner)return;await agendaLoad();if(active==='Santé'&&health&&!$('modal').open&&window.maBulleAgendaCloud?.user()===owner)render()})
+ }
+ mhProfileReviewPanel(shell);
+ const grid=el('div',null,shell,'mh-dashboard-layout'),main=el('section',null,grid,'mh-dashboard-follow'),side=el('aside',null,grid,'mh-dashboard-dossier');
+ const head=el('div',null,main,'mh-overview-head');el('h3',mhPerson==='Tous'?'Les suivis de la famille':'Les suivis de '+mhPerson,head);btn(head,'＋ Ajouter un RDV',()=>mhQuickEdit(),'primary mh-add-health');
+ const now=new Date(),agenda=mhAgendaEntries(mhPerson,now),past=mhAgendaHistory(mhPerson,now),groups=mhHealthGroups(health,mhPerson,now,agenda,past,mhRegularSessions(mhPerson,now));
+ const horizon=day(mhSixMonths(now)),near=g=>g.upcoming.filter(x=>x.date<=horizon);
+ const pendingCount=groups.reduce((n,g)=>n+g.pending.length,0),nextCount=groups.reduce((n,g)=>n+near(g).length,0),okCount=groups.filter(g=>g.status.key==='ok').length;
+ const filters=el('div',null,main,'mh-follow-filters'),list=el('div',null,main,'mh-follow-list');
+ const opts=[['all','Tous',groups.length],['todo','🔴 À prendre',pendingCount],['next','🟠 À venir',nextCount],['ok','🟢 À jour',okCount],['unknown','⚪ À vérifier',groups.filter(g=>g.status.key==='unknown').length]];
+ if(!opts.some(([key])=>key===mhCompactView))mhCompactView='all';
+ const buttons=[];
+ function draw(){
+  for(const [key,b] of buttons)b.setAttribute('aria-pressed',String(mhCompactView===key));list.replaceChildren();
+  let selected=groups.filter(g=>mhCompactView==='all'||(mhCompactView==='todo'?g.pending.length>0:mhCompactView==='next'?near(g).length>0:g.status.key===mhCompactView));
+  if(!selected.length){el('p',mhCompactView==='todo'?'Aucun rendez-vous à prendre renseigné.':mhCompactView==='next'?'Aucun rendez-vous programmé.':'Aucun suivi dans cette vue.',list,'mh-empty');return}
+  if(mhPerson==='Tous'){for(let person of [...hp,...new Set(selected.map(g=>g.person).filter(p=>!hp.includes(p)))]){let rows=selected.filter(g=>g.person===person);if(!rows.length)continue;let section=el('section',null,list,'mh-follow-person'),head=el('div',null,section,'mh-follow-person-head');mhAvatar(head,person);el('strong',person,head);for(let g of rows)mhHealthGroupCard(section,g)}}
+  else for(let g of selected)mhHealthGroupCard(list,g)
+ }
+ for(let [key,label,n] of opts){let b=btn(filters,'',()=>{mhCompactView=key;draw()},'mh-follow-filter mh-filter-'+key);el('span',label,b);el('strong',String(n),b);buttons.push([key,b])}draw();
+ if(agendaError||!agendaFoyer||agendaUser!==owner)btn(main,'↻ Charger les rendez-vous de l’agenda',async()=>{await agendaLoad();if(active==='Santé'&&health&&!$('modal').open)render()},'mh-compact-more');
+ el('small','À venir : RDV programmés dans les 6 prochains mois. À jour : suivi prévu plus tard ou vérification manuelle. Sans date connue : à vérifier.'+(agenda.length?' Agenda : une occurrence par série sur 12 mois.':''),main,'mh-follow-hint');
+ const treatments=mhTreatmentRows(health,mhPerson,day(now)).filter(x=>x.state!=='history');
+ const stockDue=treatments.filter(x=>x.r.stockEnabled).map(x=>({r:x.r,p:mhStockProjection(x.r)})).filter(x=>x.p.state==='ready'&&x.p.reminder<=day(now));
+ if(stockDue.length){let due=el('section',null,main,'mh-follow-renewal');el('h4','💊 Renouvellements à anticiper',due);for(let {r,p} of stockDue)mhBookingRow(due,r,r.name,'Renouvellement · '+(p.last?'stock estimé jusqu’au '+fmt(p.last):'stock à vérifier'),'',open=>mhTreatmentEdit(r,open))}
+ let dose=btn(side,'',()=>{htab='Traitements';render()},'mh-dashboard-treatment');el('span','💊',dose);el('strong','Traitements',dose);el('span',String(treatments.length),dose,'mh-mini-count');
+ mhBloodPanel(side);mhPregShortcut(side);
+ let shortcuts=el('div',null,side,'mh-shortcuts');for(let [icon,t,color] of [['📁','Documents','#f3e5ee'],['🩺','Praticiens','#e1ece0'],['💊','Pharmacie','#f7e8d8'],['💶','Remboursements','#e9e1f3']]){let b=btn(shortcuts,'',()=>{htab=t;render()},'mh-shortcut');b.style.background=color;el('span',icon,b);el('strong',t==='Praticiens'?'Mes spécialistes':t,b)}
+ let other=el('details',null,side,'mh-more');el('summary','Autres renseignements',other);let sub=el('div',null,other,'mh-shortcuts');for(let t of ['Rendez-vous','Séances régulières','Analyses','Vaccinations','Suivis','Historique','Bien-être',...(mhPerson==='Tous'||mhPerson==='Katell'?['Cycle']:[]),'Accès santé'])btn(sub,t,()=>{htab=t;render()},'mh-other-button')
 }
 
 function healthOverview(p){let a=el('article',null,p);el('strong','🌸 Mes repères santé',a);let rows=health.other||[];el('p',rows.filter(r=>r.group==='Pharmacie'&&r.end&&r.end<=healthFuture(30)).length+' produit(s) à vérifier • '+rows.filter(r=>r.group==='Remboursements'&&healthBalance(r)>0).length+' remboursement(s) à vérifier',a);for(let t of ['Séances régulières','Bien-être','Cycle','Pharmacie','Remboursements','Analyses'])btn(a,t,()=>{htab=t;render()});}
@@ -4416,6 +4552,69 @@ body.mb-authenticated main.landing #nav .sign span {font-size:44px!important;lin
 .mh-preg-file-actions{display:flex;gap:4px;flex-wrap:wrap}
 .mh-archive-feedback:not(:empty){display:block;font-size:13px;color:#815269;padding:5px 0}
 @media(max-width:440px){.mh-preg-tab{flex-direction:column;align-items:center;text-align:center!important;gap:3px}.mh-preg-file-row{grid-template-columns:minmax(0,1fr)}.mh-preg-file-actions{justify-content:flex-end}.mh-preg-summary{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+</style>
+
+<style id="mb-health-dashboard-review">
+.mh-simple{container-type:inline-size}
+#content .mh-profile-tabs{grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+#content .mh-profile-tabs .mh-profile{background:color-mix(in srgb,var(--mh-profile-tone,#f1e4eb) 55%,white)!important;border:1px solid #e8dce2!important;min-height:84px!important;padding:7px 3px!important;gap:4px!important;border-radius:12px!important}
+#content .mh-profile-tabs .mh-profile[aria-pressed=true]{border:2px solid #ac7192!important;padding:6px 2px!important;background:var(--mh-profile-tone,#f1e4eb)!important}
+.mh-profile-label{display:grid;gap:3px;min-width:0;text-align:center;align-items:center}
+.mh-profile-status{font-size:10px!important;line-height:1.15;white-space:normal!important;color:#80626f!important}
+.mh-profile-status.mh-review-current{color:#387451!important;font-weight:650}.mh-profile-status.mh-review-changed{color:#a76a2c!important;font-weight:650}
+.mh-review-banner{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;min-width:0;padding:10px 12px;border:1px solid #e6d8d0;background:#f9f1e7;border-radius:13px;color:#795e43}
+.mh-review-banner[data-state=current]{background:#e8f2e7;border-color:#cfe2ca;color:#43734f}
+.mh-review-banner[data-state=changed]{background:#fff0df;border-color:#f0d7b6;color:#986a32}
+.mh-review-info{flex:1 1 190px;min-width:0;display:grid;gap:3px}.mh-review-info strong{font-size:15px}.mh-review-info small{color:inherit!important;font-size:12px!important;overflow-wrap:anywhere}
+.mh-review-actions{display:flex;gap:5px;flex-wrap:wrap}
+.mh-review-actions button{margin:0!important;min-height:34px!important;padding:7px 9px!important;font-size:12px!important;border-radius:9px!important;box-shadow:none!important}
+.mh-review-check{background:#527c5c!important;color:white!important;border-color:#527c5c!important}
+.mh-review-undo{background:#fff!important;color:#6b625d!important}
+.mh-review-progress{width:85px!important;height:8px;accent-color:#67976b;flex:0 0 85px}
+.mh-dashboard-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;align-items:start;min-width:0}
+.mh-dashboard-follow,.mh-dashboard-dossier{display:grid;gap:8px;min-width:0;align-content:start}
+.mh-dashboard-follow .mh-overview-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:7px}
+.mh-dashboard-follow .mh-overview-head h3{margin:0!important;font-size:16px!important;flex:1}
+.mh-dashboard-follow .mh-add-health{width:auto!important;min-width:0!important;padding:7px 10px!important;margin:0!important;min-height:36px!important;font-size:12px!important}
+.mh-follow-filters{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;min-width:0}
+.mh-follow-filter{min-width:0!important;width:100%!important;padding:6px 3px!important;min-height:45px!important;display:grid!important;place-items:center;gap:3px;border-radius:10px!important;margin:0!important;border:1px solid #e6d8df!important;background:#fff!important;color:#6c4a5a!important;box-shadow:none!important;white-space:normal!important}
+.mh-follow-filter span{font-size:10px!important;line-height:1.2;overflow-wrap:anywhere}.mh-follow-filter strong{font-size:16px!important;line-height:1.1}
+.mh-follow-filter[aria-pressed=true]{border-color:#b27091!important;background:#f4e3ec!important}
+.mh-filter-todo{background:#fbebe8!important}.mh-filter-next{background:#faeddd!important}.mh-filter-ok{background:#edf4e9!important}
+.mh-follow-list,.mh-follow-person{display:grid;gap:5px;min-width:0}
+.mh-follow-person{margin-bottom:5px}
+.mh-follow-person-head{display:flex;align-items:center;gap:6px;font-size:14px;color:#775267;padding:5px 2px}
+.mh-follow-person-head .mh-avatar{width:30px;height:30px;flex-basis:30px;font-size:13px}
+.mh-follow-card{padding:0!important;margin:0!important;border:1px solid #e6dce1!important;background:#fff!important;border-radius:12px!important;min-width:0;overflow:hidden}
+.mh-follow-summary{list-style:none!important;display:flex!important;align-items:center;gap:8px;padding:9px 10px!important;cursor:pointer;min-width:0}
+.mh-follow-summary::-webkit-details-marker{display:none!important}.mh-follow-summary::marker{content:''}
+.mh-follow-text{flex:1;display:grid;gap:3px;min-width:0;overflow-wrap:anywhere;color:#634652}
+.mh-follow-text strong{font-size:14px!important;line-height:1.2}.mh-follow-text small{font-size:12px!important;line-height:1.2;color:#846a77}
+.mh-follow-dot{font-size:18px;flex:none}.mh-follow-chevron{color:#a4778e;font-size:19px;flex:none}.mh-follow-card[open] .mh-follow-chevron{transform:rotate(180deg)}
+.mh-follow-card[data-state=todo] .mh-follow-summary{background:#fff0ee}.mh-follow-card[data-state=next] .mh-follow-summary{background:#fff5e7}.mh-follow-card[data-state=ok] .mh-follow-summary{background:#edf5eb}
+.mh-follow-card[data-state=todo] .mh-follow-status{color:#a34e52;font-weight:600}.mh-follow-card[data-state=ok] .mh-follow-status{color:#507a56;font-weight:600}.mh-follow-card[data-state=next] .mh-follow-status{color:#a16a38;font-weight:600}
+.mh-follow-body{display:grid;gap:5px;padding:8px;min-width:0}
+.mh-follow-body h4,.mh-follow-renewal h4{margin:5px 0 0!important;font-size:12px!important;color:#805b6e}
+.mh-follow-body .mh-appointment-row{gap:5px!important;padding:6px 8px!important;min-height:40px!important}
+.mh-follow-body .mh-appointment-info strong{font-size:13px!important}.mh-follow-body .mh-appointment-info small{font-size:11px!important}.mh-follow-body .mh-avatar{width:28px;height:28px;flex-basis:28px;font-size:12px}
+.mh-follow-hint{font-size:11px!important;color:#8a6e7c!important;line-height:1.35;overflow-wrap:anywhere}
+.mh-follow-history{border:0!important;margin:0!important;padding:5px!important;background:#faf6f8!important;border-radius:8px}
+.mh-follow-history summary{font-size:12px;color:#92637d;cursor:pointer}
+.mh-follow-actions{display:flex;gap:5px;flex-wrap:wrap;margin-top:3px}
+.mh-follow-actions button,.mh-follow-actions .mh-booking-action{min-width:0!important;max-width:none!important;margin:0!important;padding:6px 9px!important;min-height:34px!important;font-size:12px!important;box-shadow:none!important}
+.mh-follow-check{background:#edf4e9!important;color:#527c5c!important;border-color:#dbe8d6!important}
+.mh-follow-renewal{display:grid;gap:5px;padding:8px;border:1px solid #e4d8eb;background:#f5eef9;border-radius:12px}
+.mh-dashboard-treatment{display:flex!important;align-items:center;gap:8px;width:100%!important;margin:0!important;padding:9px!important;background:#eae0f4!important;border:1px solid #e0d4e9!important;border-radius:12px!important;text-align:left!important;box-shadow:none!important;color:#6b5479!important}
+.mh-dashboard-treatment strong{flex:1}
+.mh-dashboard-dossier .mh-shortcut{min-height:47px!important;padding:8px!important;gap:6px!important}
+.mh-dashboard-dossier .mh-shortcut span{font-size:19px!important}
+@container (min-width:780px){
+ .mh-dashboard-layout{grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:14px}
+ #content .mh-profile-tabs .mh-profile{flex-direction:row!important;min-height:62px!important;gap:7px!important;padding:7px!important}
+ #content .mh-profile-tabs .mh-profile[aria-pressed=true]{padding:6px!important}
+ .mh-profile-label{text-align:left}.mh-profile-tabs .mh-avatar-large{width:40px;height:40px;flex-basis:40px}
+}
+@media(max-width:440px){#content .mh-profile-tabs .mh-profile{min-height:76px!important}.mh-profile-tabs .mh-avatar-large{width:36px;height:36px;flex-basis:36px}.mh-profile-status{font-size:9px!important}.mh-follow-filter span{font-size:9px!important}.mh-follow-filter strong{font-size:14px!important}.mh-review-banner{padding:8px!important}}
 </style>
 
 <style id="mb-moon-style">
