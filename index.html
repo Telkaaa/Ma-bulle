@@ -644,6 +644,49 @@ async function resetWeekMenus(keys, regenerate=false){
  }catch(e){alert(e.message||String(e))}finally{menuResetBusy=false;render()}
 }
 function weekMenuKeys(){return Array.from({length:mealDays()},(_,i)=>['Midi','Soir'].map(slot=>mealDate(i)+slot)).flat()}
+// Consulter la recette du créneau réellement planifié, sans modifier le menu.
+function mbPlannedRecipe(key,expectedId){
+ if(!accountAllowed('Repas')||!currentMealVisible(key))return null;
+ const plan=meal.plan?.[key],recipe=plannedMealRecipe(plan);
+ if(!plan||!recipe||isLeftoverMeal(plan)||mbMealSkipped(plan)||(expectedId&&recipe.id!==expectedId))return null;
+ const n=Number(plan.n),fallback=Number(familyPortions(key))||Number(meal.people)||1;
+ return {recipe,plan,portions:Number.isFinite(n)&&n>0?n:Math.max(1,fallback)}
+}
+function mbMealOpenRecipe(key,expectedId){
+ const info=mbPlannedRecipe(key,expectedId);if(!info)return false;
+ const {recipe:r,plan,portions}=info,m=$('modal');
+ if(m.open)m.close();m.replaceChildren();m.classList.add('mb-planned-recipe-dialog');m.addEventListener('close',()=>m.classList.remove('mb-planned-recipe-dialog'),{once:true});
+ let header=el('div',null,m,'mb-cook-header'),text=el('div',null,header,'mb-cook-heading');
+ el('small',mbMealSlotLabel(key),text);el('h2',r.name,text);
+ let close=btn(header,'×',()=>m.close(),'mb-cook-close');close.setAttribute('aria-label','Fermer la recette');
+ let intro=el('div',null,m,'mb-cook-intro');mbMealThumb(intro,r,true,false);
+ let details=el('div',null,intro,'mb-cook-meta');el('p',[r.device,r.time?Number(r.time)+' min':'',r.category].filter(Boolean).join(' · ')||'Recette familiale',details);
+ const people=el('div',null,details,'mb-cook-portions');
+ let label=el('label','Nombre de convives',people),input=el('input',null,label);input.type='number';input.min='1';input.step='1';input.value=String(portions);input.setAttribute('inputmode','numeric');
+ el('small','Quantités pour la recette, sans modifier le menu.',people);
+ let grid=el('div',null,m,'mb-cook-grid');
+ let ingredientPanel=el('section',null,grid,'mb-cook-panel'),heading=el('h3','Ingrédients',ingredientPanel),list=el('ul',null,ingredientPanel,'mb-cook-ingredients');
+ function draw(){
+  const n=Number(input.value);if(!Number.isFinite(n)||n<=0)return;
+  heading.textContent='Ingrédients · '+n.toLocaleString('fr-FR')+' pers.';list.replaceChildren();
+  let items=[];try{items=ingredients({...r,ingredients:String(r.ingredients||'')},n)}catch{}
+  if(!items.length){el('li','Ingrédients non renseignés dans cette recette.',list);return}
+  for(let x of items){let item=el('li',null,list);el('span',x.name,item);el('strong',x.q.toLocaleString('fr-FR',{maximumFractionDigits:3})+' '+x.unit,item)}
+ }
+ input.oninput=draw;input.onchange=()=>{if(!Number.isFinite(Number(input.value))||Number(input.value)<=0)input.value=String(portions);draw()};draw();
+ let prep=el('section',null,grid,'mb-cook-panel');el('h3','Préparation',prep);
+ let steps=Array.isArray(r.steps)?r.steps.map(String).filter(x=>x.trim()):String(r.steps||'').trim().split(/\r?\n+/).filter(x=>x.trim());
+ if(steps.length>1){let ordered=el('ol',null,prep,'mb-cook-steps');for(let step of steps)el('li',step,ordered)}
+ else el('p',steps[0]||'La préparation n’est pas encore renseignée dans cette fiche.',prep,'mb-cook-prep');
+ const actions=el('div',null,m,'mb-cook-actions');
+ if(r.jow&&/^https:\/\/(www\.)?jow\.fr\//i.test(r.jow)){let link=el('a','Voir sur Jow ↗',actions);link.href=r.jow;link.target='_blank';link.rel='noopener noreferrer'}
+ if(mbMealCanEdit()){
+  btn(actions,'✎ Modifier la recette',()=>{let current=meal.recipes.find(x=>x.id===r.id);if(!current)return alert('Cette recette a été retirée.');m.close();recipeEdit(current)});
+  if(stockCanWrite())btn(actions,'📷 Modifier la photo',()=>mbMealPhotoEdit(r.id))
+ }
+ btn(actions,'Fermer',()=>m.close(),'primary');m.showModal();return true
+}
+
 function mbWeekTable(p){
  const u=window.maBulleAgendaCloud?.user();
  const canEdit=!!u&&!!accountView&&(accountView.owner||(accountView.admin&&stockCanWrite()));
@@ -672,7 +715,7 @@ function mbWeekTable(p){
   const dayCell=el('th',null,row);dayCell.scope='row';el('span',['Dim.','Lun.','Mar.','Mer.','Jeu.','Ven.','Sam.'][new Date(date+'T12:00:00').getDay()],dayCell);el('small',fmt(date).slice(0,5),dayCell);
   for(const slot of (showLunch?['Midi','Soir']:['Soir'])){
    const key=date+slot,cell=el('td',null,row);if(!currentMealVisible(key)){el('small','—',cell,'mb-week-empty');continue}const m=meal.plan[key],r=plannedMealRecipe(m);
-   if(r&&!isLeftoverMeal(m)){let dish=el('div',null,cell,'mb-week-food');mbMealThumb(dish,r,false,canEdit);el('strong',r.name,dish,'mb-week-dish')}else el('strong',r?r.name:mbMealSkipped(m)?'Repas non pris':'À définir',cell,r?'mb-week-dish':mbMealSkipped(m)?'mb-week-skipped':'mb-week-empty');
+   if(r&&!isLeftoverMeal(m)){let dish=btn(cell,'',()=>{if(!mbMealOpenRecipe(key,r.id)){alert('Ce repas a changé. Actualise le menu et réessaie.');render()}},'mb-week-food mb-week-recipe-link');dish.setAttribute('aria-label','Voir la recette de '+r.name+' · '+fmt(date)+' '+slot.toLowerCase());mbMealThumb(dish,r,false,false);let label=el('span',null,dish,'mb-week-recipe-label');el('strong',r.name,label,'mb-week-dish');el('span','📖 Recette ›',label,'mb-week-view-recipe')}else el('strong',r?r.name:mbMealSkipped(m)?'Repas non pris':'À définir',cell,r?'mb-week-dish':mbMealSkipped(m)?'mb-week-skipped':'mb-week-empty');
    if(r){const meta=isLeftoverMeal(m)?(rudySoloLunch(key)?'Rudy · repas libre':'Repas libre'):[m.n?m.n+' pers.':'',m.cook||''].filter(Boolean).join(' · ');if(meta)el('small',meta,cell,'mb-week-meta')}
    if(canEdit){
     const controls=el('div',null,cell,'mb-week-cell-actions');
@@ -950,7 +993,7 @@ const agendaLocalKinds=['Repas','Événement','Préparatifs','Administratif','V�
 let agendaLocalVisible=new Set(agendaLocalKinds);
 function agendaLocal(start,end,force=false){let out=[];if(!window.maBulleAgendaCloud?.user()||!accountView)return out;function add(title,date,cat,color,note,time=null){if(!accountAllowed(({Maison:'Maison',Repas:'Repas',Événement:'Mes événements',Préparatifs:'Mes événements'})[cat]))return;if(!force&&!agendaLocalVisible.has(cat)&&agendaCat!==cat)return;if(!force&&agendaCat&&agendaCat!==cat)return;if(!/^\d{4}-\d{2}-\d{2}$/.test(date||''))return;let d=new Date(date+'T'+(time||'00:00')+':00');if(d<start||d>=end)return;out.push({titre:title,occ:d,occEnd:d,personne:'Toute la famille',categorie:cat,couleur:color,journee_entiere:!time,automatic:true,localOverlay:true,description:note+' · Données de cet appareil, non partagées dans l’agenda.'});}
 // Les missions de nettoyage restent dans Nettoyer et dans le résumé personnel, jamais dans l’agenda.
-for(let [key,m] of Object.entries(meal.plan||{})){let r=plannedMealRecipe(m),slot=key.slice(10),time=slot==='Midi'?'13:00':slot==='Soir'?'20:00':null;if(r&&currentMealVisible(key))add('🍽 '+slot+' : '+r.name,key.slice(0,10),'Repas','#f8e3c9',(m.n||meal.people)+' convives',time);}
+for(let [key,m] of Object.entries(meal.plan||{})){let r=plannedMealRecipe(m),slot=key.slice(10),time=slot==='Midi'?'13:00':slot==='Soir'?'20:00':null;if(r&&currentMealVisible(key)){let before=out.length;add('🍽 '+slot+' : '+r.name,key.slice(0,10),'Repas','#f8e3c9',(m.n||meal.people)+' convives',time);if(out.length>before&&!isLeftoverMeal(m)){out[out.length-1].mealKey=key;out[out.length-1].mealRecipeId=r.id}}}
 for(let e of events.filter(x=>!x.archived)){add('🎉 '+e.name,e.date,'Événement','#e8d9f3',e.place||'Événement');for(let t of e.rows?.['Préparatifs']||[]){if(!/^(terminé|fait|réalisé|validé)$/i.test(t.status||''))add('✓ '+t.name,t.date,'Préparatifs','#f4dce6',e.name);}}
 return out.filter(r=>force||!agendaFilter||r.personne===agendaFilter).concat(mbConnectedRows(start,end,force));}
 
@@ -1161,7 +1204,7 @@ function mbRdvAttachmentPanel(m,r){
  load();
 }
 function agendaEdit(r,date){let m=$('modal');m.replaceChildren();el('h2',r?'Modifier le rendez-vous':'Nouveau rendez-vous',m);let f=el('form',null,m),v={};function field(k,l,type,value,opts){let i=el(opts?'select':'input',null,el('label',l,f));if(opts)opts.forEach(([a,b])=>{el('option',b,i).value=a});else i.type=type;i.value=value??'';v[k]=i;return i;}let local=d=>day(d)+'T'+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');field('titre','Titre','text',r?.titre).required=true;field('debut','Début','datetime-local',r?local(new Date(r.debut)):day(date||agendaDate)+'T09:00').required=true;field('fin','Fin facultative','datetime-local',r?.fin?local(new Date(r.fin)):'');field('personne','Personne','',r?.personne||'Toute la famille',Object.keys(agendaColors).map(x=>[x,x]));field('categorie','Catégorie','',r?.categorie||'Famille',agendaCategories.map(x=>[x,x]));field('lieu','Lieu','text',r?.lieu);field('description','Notes','text',r?.description);let repeat=field('recurrence','Répétition','',mbAgendaRepeatChoice(r),[['none','Jamais'],['daily','Chaque jour'],['weekly','Chaque semaine'],['biweekly','Toutes les 2 semaines'],['monthly','Chaque mois'],['yearly','Chaque année']]);let holidays=field('hors_vacances_scolaires','Hors vacances scolaires (zone B – Nantes)','checkbox','');holidays.checked=r?.hors_vacances_scolaires===true;let explain=el('small','Les séances pendant les vacances sont ignorées, sans décaler la série.',f);function syncSchoolOption(){let enabled=repeat.value!=='none';holidays.disabled=!enabled;holidays.parentElement.style.display=enabled?'':'none';explain.style.display=enabled?'':'none'}repeat.onchange=syncSchoolOption;syncSchoolOption();for(let [k,l] of [['journee_entiere','Toute la journée'],['prive','Privé (moi uniquement)'],['rappel_veille','Rappel la veille (préférence)'],['rappel_jour','Rappel le jour même (préférence)']]){let i=field(k,l,'checkbox','');i.checked=r?.[k]??k.startsWith('rappel');}let pj=mbRdvFileInput(f);let b=el('button','Enregistrer',f,'primary');b.type='submit';btn(f,'Annuler',()=>m.close());f.onsubmit=async e=>{e.preventDefault();if(!v.titre.value.trim())return;let files=[...pj.files];try{mbRdvValidateFiles(files)}catch(e){return alert(e.message)}let data=mbAgendaRepeatPayload(Object.fromEntries(Object.entries(v).map(([k,i])=>[k,i.type==='checkbox'?i.checked:i.value])),r);data.debut=new Date(data.debut).toISOString();data.fin=data.fin?new Date(data.fin).toISOString():null;if(data.fin&&data.fin<data.debut)return alert('La fin doit suivre le début.');data.couleur=({'Présentiel':'#eadcc9','Télétravail':'#f3c9da','Congés':'#d7eacb','RTT':'#e5d5f5','Beauté':'#f2c8dc','Spiritualité':'#d9caed'})[data.categorie]||agendaColors[data.personne];b.disabled=true;pj.disabled=true;let c=window.maBulleAgendaCloud,u=c?.user(),saved=false;try{if(r&&data.prive){let attached=await mbRdvOwnFiles(c,r,u);if(attached.some(d=>d.acces==='parents'))throw Error('Pour rendre ce rendez-vous privé, retire d’abord les pièces jointes partagées depuis sa fiche. Tu pourras ensuite les ajouter en privé.');}let res=await c.call('/rest/v1/ma_bulle_agenda'+(r?'?id=eq.'+r.id:''),r?'PATCH':'POST',r?data:{...data,foyer_id:agendaFoyer},files.length?'return=representation':'return=minimal');saved=true;let issues=[];if(files.length){try{let out=Array.isArray(res)?res[0]:res;let result=await mbRdvUploadFiles(c,out,files,u);issues=result.issues}catch(err){issues=[err.message]}}m.close();await agendaLoad();if(issues.length)alert('Rendez-vous enregistré, mais ajout des pièces jointes incomplet. Vérifie les fichiers depuis le rendez-vous : '+issues.join(' ; '));}catch(e){if(saved){m.close();alert('Rendez-vous enregistré. Vérifie les fichiers dans l’agenda : '+e.message)}else{alert(/recurrence_interval|hors_vacances_scolaires|PGRST204/i.test(e.message||'')?'Pour activer ces options, exécute d’abord le fichier ma-bulle-recurrences.sql dans Supabase.':e.message);b.disabled=false;pj.disabled=false;}}};m.showModal();}
-function agendaDetails(r){if(mhTodoAgendaMarker(r)){mhTodoAgendaDetails(r);return}if(mhTreatmentAgendaMarker(r)){mhTreatmentAgendaDetails(r);return}if(r.fullMoon){mbMoonDetails(r);return}let m=$('modal');m.replaceChildren();el('h2',r.titre,m);el('p',r.occ.toLocaleString('fr-FR')+' · '+(r.personne||'Famille'),m);el('p',[r.categorie,r.lieu,mbRdvHasNote(r)?'':r.description,r.localOverlay?'Local uniquement':r.automatic?'Automatique':r.prive?'Privé':'Partagé'].filter(Boolean).join(' · '),m);let repeatLabel=mbAgendaRepeatLabel(r);if(repeatLabel)el('small','🔁 '+repeatLabel,m);if(mbRdvHasNote(r)){let note=el('section',null,m,'mb-rdv-note-box');el('strong','📝 Notes — à ne pas oublier',note);el('p',r.description.trim(),note)}if(r.localOverlay){let module=r.sourceModule||({Maison:'Maison',Repas:'Repas',Événement:'Mes événements',Préparatifs:'Mes événements'})[r.categorie];if(module&&accountAllowed(module))btn(m,'Ouvrir la rubrique',()=>{m.close();active=module;render()});}if(r.description==='Ma Bulle • Planning habituel'&&r.auteur===agendaUser)btn(m,'Modifier uniquement cette journée',()=>{m.close();mbWorkHelp(r.occ)});if(!r.automatic&&r.auteur===agendaUser){btn(m,'Modifier la série / le rendez-vous',()=>{m.close();agendaEdit(r)});btn(m,'Supprimer',async()=>{if(!confirm('Supprimer ce rendez-vous et toutes ses répétitions ?'))return;try{let c=window.maBulleAgendaCloud,u=c?.user();let attached=await mbRdvOwnFiles(c,r,u);if(attached.length){if(!confirm('Supprimer également les '+attached.length+' pièce(s) jointe(s) de ce rendez-vous ? Cette suppression est définitive.'))return;for(let d of attached)await mbRdvRemove(c,d,u)}await c.call('/rest/v1/ma_bulle_agenda?id=eq.'+r.id,'DELETE');m.close();await agendaLoad()}catch(e){alert(e.message)}});}if(r.id&&r.auteur===agendaUser&&['École','Sortie scolaire','Sport'].includes(r.categorie))mbSchoolPanel(m,r);mbRdvAttachmentPanel(m,r);btn(m,'Fermer',()=>m.close());m.showModal();}
+function agendaDetails(r){if(r.localOverlay&&r.categorie==='Repas'&&r.mealKey&&mbMealOpenRecipe(r.mealKey,r.mealRecipeId))return;if(mhTodoAgendaMarker(r)){mhTodoAgendaDetails(r);return}if(mhTreatmentAgendaMarker(r)){mhTreatmentAgendaDetails(r);return}if(r.fullMoon){mbMoonDetails(r);return}let m=$('modal');m.replaceChildren();el('h2',r.titre,m);el('p',r.occ.toLocaleString('fr-FR')+' · '+(r.personne||'Famille'),m);el('p',[r.categorie,r.lieu,mbRdvHasNote(r)?'':r.description,r.localOverlay?'Local uniquement':r.automatic?'Automatique':r.prive?'Privé':'Partagé'].filter(Boolean).join(' · '),m);let repeatLabel=mbAgendaRepeatLabel(r);if(repeatLabel)el('small','🔁 '+repeatLabel,m);if(mbRdvHasNote(r)){let note=el('section',null,m,'mb-rdv-note-box');el('strong','📝 Notes — à ne pas oublier',note);el('p',r.description.trim(),note)}if(r.localOverlay){let module=r.sourceModule||({Maison:'Maison',Repas:'Repas',Événement:'Mes événements',Préparatifs:'Mes événements'})[r.categorie];if(module&&accountAllowed(module))btn(m,'Ouvrir la rubrique',()=>{m.close();active=module;render()});}if(r.description==='Ma Bulle • Planning habituel'&&r.auteur===agendaUser)btn(m,'Modifier uniquement cette journée',()=>{m.close();mbWorkHelp(r.occ)});if(!r.automatic&&r.auteur===agendaUser){btn(m,'Modifier la série / le rendez-vous',()=>{m.close();agendaEdit(r)});btn(m,'Supprimer',async()=>{if(!confirm('Supprimer ce rendez-vous et toutes ses répétitions ?'))return;try{let c=window.maBulleAgendaCloud,u=c?.user();let attached=await mbRdvOwnFiles(c,r,u);if(attached.length){if(!confirm('Supprimer également les '+attached.length+' pièce(s) jointe(s) de ce rendez-vous ? Cette suppression est définitive.'))return;for(let d of attached)await mbRdvRemove(c,d,u)}await c.call('/rest/v1/ma_bulle_agenda?id=eq.'+r.id,'DELETE');m.close();await agendaLoad()}catch(e){alert(e.message)}});}if(r.id&&r.auteur===agendaUser&&['École','Sortie scolaire','Sport'].includes(r.categorie))mbSchoolPanel(m,r);mbRdvAttachmentPanel(m,r);btn(m,'Fermer',()=>m.close());m.showModal();}
 let mbAgendaQuery='',mbAgendaQueryUser=null,mbAgendaOptionsOpen=false,mbAgendaRestoreFocus=null;
 function mbAgendaSearchNorm(value){
   return String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/œ/g,'oe').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()
@@ -4714,6 +4757,38 @@ body.mb-authenticated main.landing #nav .sign span {font-size:44px!important;lin
 .mb-device-old>summary{font-size:12px;color:#846a77;cursor:pointer}
 .mb-device-old .mb-device-card{margin:6px 0 0!important}
 .mb-device-refresh{margin-top:7px!important;width:100%}
+</style>
+
+<style id="mb-planned-recipe-links">
+.mb-week-table .mb-week-recipe-link{display:flex!important;align-items:center!important;justify-content:flex-start!important;gap:7px!important;text-align:left!important;width:100%!important;min-width:0!important;min-height:0!important;max-width:100%!important;padding:5px!important;margin:0!important;color:#684453!important;background:#fff9fc!important;border:1px solid #ecdce4!important;border-radius:10px!important;white-space:normal!important;box-shadow:none!important}
+.mb-week-recipe-link:focus-visible{outline:2px solid #a76e8f;outline-offset:2px}
+.mb-week-recipe-label{display:grid;gap:3px;flex:1;min-width:0;white-space:normal!important;overflow-wrap:anywhere}
+.mb-week-view-recipe{font-size:10px;line-height:1.2;color:#995c7b}
+.mb-planned-recipe-dialog{width:min(720px,94vw)!important;box-sizing:border-box}
+.mb-cook-header{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;min-width:0}
+.mb-cook-heading{flex:1;min-width:0;display:grid;gap:3px}
+.mb-cook-heading h2{margin:0!important;color:#71485d;overflow-wrap:anywhere;font-size:23px}
+.mb-cook-heading small{font-size:12px;color:#946d80}
+.mb-cook-close{min-width:34px!important;min-height:34px!important;padding:4px 8px!important;margin:0!important;font-size:21px!important;line-height:1.1!important}
+.mb-cook-intro{display:grid;grid-template-columns:145px minmax(0,1fr);align-items:center;gap:12px;margin:12px 0}
+.mb-cook-intro .mb-meal-thumb-large{width:100%;height:auto;max-width:145px;margin:0!important;aspect-ratio:1}
+.mb-cook-meta{display:grid;gap:5px;min-width:0}
+.mb-cook-meta p{margin:0!important;font-size:13px;color:#795b6a}
+.mb-cook-portions label{display:grid;gap:4px;font-size:13px;margin:0!important;color:#79566b}
+.mb-cook-portions input{max-width:100px!important;width:100%!important;min-height:38px!important;margin:0!important}
+.mb-cook-portions small{display:block;color:#947687;font-size:11px!important;line-height:1.3}
+.mb-cook-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;min-width:0}
+.mb-cook-panel{padding:10px;border:1px solid #ecdee6;border-radius:13px;background:#fff9fc;min-width:0}
+.mb-cook-panel h3{margin:0 0 8px!important;color:#82566e;font-size:16px!important}
+.mb-cook-ingredients{list-style:none;padding:0!important;margin:0!important;display:grid;gap:4px}
+.mb-cook-ingredients li{display:flex;align-items:flex-start;justify-content:space-between;gap:6px;min-width:0;border-bottom:1px solid #efe1e8;padding:5px 0;font-size:14px;color:#634652;overflow-wrap:anywhere}
+.mb-cook-ingredients li:last-child{border-bottom:0}
+.mb-cook-ingredients li>span{min-width:0;flex:1}.mb-cook-ingredients li>strong{flex:0 1 auto;text-align:right}
+.mb-cook-prep,.mb-cook-steps{font-size:14px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;margin:0!important;color:#634652}
+.mb-cook-steps{padding-left:20px!important}.mb-cook-steps li{margin-bottom:5px}
+.mb-cook-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;margin-top:12px}
+.mb-cook-actions button,.mb-cook-actions a{font-size:12px!important;margin:0!important;min-height:35px!important;padding:7px 10px!important}
+@media(max-width:600px){.mb-week-table .mb-week-recipe-link{flex-direction:column!important;align-items:flex-start!important;gap:4px!important}.mb-week-recipe-link .mb-meal-thumb{width:100%;max-width:84px;height:auto;flex:none}.mb-week-view-recipe{font-size:10px}.mb-cook-intro{grid-template-columns:105px minmax(0,1fr);gap:8px}.mb-cook-grid{grid-template-columns:minmax(0,1fr)}.mb-cook-panel{padding:9px}.mb-cook-heading h2{font-size:20px}}
 </style>
 
 <style id="mb-moon-style">
