@@ -1315,8 +1315,10 @@ async function admAction(mode,change){if(admState.busy)return;admState.busy=true
 function mbContactForm(v,save,remove,back,extraFields=[],withPhoto=false){
  let m=$('modal');m.replaceChildren();el('h2',withPhoto?'📇 Fiche spécialiste':'📇 Fiche contact',m);let f=el('form',null,m),inputs={};let photoPicker=withPhoto?mhPractitionerPhotoPicker(f,v?.photo):null;
  for(let [k,l,t] of [['organisme','Organisme / Entreprise','text'],['contact','Contact','text'],['telephone','Numéro de téléphone','tel'],['email','Adresse mail','email'],['horaires','Horaires (facultatif)','text'],...extraFields,['notes','Notes','textarea']]){let lab=el('label',l,f),i=el(t==='textarea'?'textarea':'input',null,lab);if(t!=='textarea')i.type=t;i.value=v?.[k]||'';i.required=k==='organisme';inputs[k]=i;}
+ let associated=[];
+ if(withPhoto){let assoc=el('fieldset',null,f,'mh-specialist-people');el('legend','Spécialiste suivi par',assoc);let selected=new Set([...(Array.isArray(v?.people)?v.people:[]),v?.person].filter(Boolean));for(let person of hp){let label=el('label',null,assoc),check=el('input',null,label);check.type='checkbox';check.checked=selected.has(person);el('span',person,label);associated.push([person,check])}}
  let files=[...(v?.pieces||[])],area=el('div',null,f);el('h3','Pièces jointes',f);let list=el('div',null,f);function draw(){list.replaceChildren();for(let x of files){let row=el('div',null,list,'actions');el('span',x.nom,row);btn(row,'Ouvrir',()=>{let a=document.createElement('a');a.href=x.data;a.download=x.nom;a.click()});btn(row,'Retirer',()=>{files=files.filter(y=>y!==x);draw()})}}draw();let inp=el('input',null,f);inp.type='file';inp.multiple=true;inp.accept='image/*,application/pdf';el('small','Photos et PDF · 1 Mo par fichier, 2 Mo au total par fiche. Les pièces restent sur cet appareil.',f);let busy=false;inp.onchange=async()=>{busy=true;try{for(let file of inp.files){if(!/^(image\/(jpeg|png|webp|gif|heic|heif)|application\/pdf)$/.test(file.type)||file.size>1048576||files.reduce((n,x)=>n+x.size,0)+file.size>2097152){alert('Fichier non accepté ou trop volumineux : '+file.name);continue}let data=await new Promise((ok,no)=>{let r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(file)});files.push({nom:file.name,size:file.size,data});}draw()}catch(e){alert('Lecture impossible')}finally{busy=false;inp.value=''}};
- let b=el('button','Enregistrer',f,'primary');b.type='submit';btn(f,'Annuler',()=>{m.close();if(back)back()});f.onsubmit=async e=>{e.preventDefault();if(busy||photoPicker?.busy())return;b.disabled=true;try{await save({...v,...Object.fromEntries(Object.entries(inputs).map(([k,i])=>[k,i.value.trim()])),id:v?.id||uid(),pieces:files,...(photoPicker?{photo:photoPicker.value()}:{})});m.close();if(back)back();else render()}catch(e){alert('Enregistrement impossible : '+e.message)}finally{b.disabled=false}};m.showModal();}
+ let b=el('button','Enregistrer',f,'primary');b.type='submit';btn(f,'Annuler',()=>{m.close();if(back)back()});f.onsubmit=async e=>{e.preventDefault();if(busy||photoPicker?.busy())return;b.disabled=true;try{await save({...v,...Object.fromEntries(Object.entries(inputs).map(([k,i])=>[k,i.value.trim()])),id:v?.id||uid(),pieces:files,...(photoPicker?{photo:photoPicker.value(),people:associated.filter(([,c])=>c.checked).map(([person])=>person),person:''}:{})});m.close();if(back)back();else render()}catch(e){alert('Enregistrement impossible : '+e.message)}finally{b.disabled=false}};m.showModal();}
 function mbContactCard(p,v,edit,remove){let a=el('article',null,p);el('h3',v.organisme||'Contact',a);if(v.contact)el('p',v.contact,a);let row=el('div',null,a,'actions');if(v.telephone){let l=el('a','📞 '+v.telephone,row);l.href='tel:'+v.telephone.replace(/[^+0-9]/g,'')}if(v.email){let l=el('a','✉ '+v.email,row);l.href='mailto:'+encodeURIComponent(v.email)}btn(row,'Ouvrir / modifier',edit);if(remove)btn(row,'Supprimer',remove);return a;}
 function mbContactDirectory(p,module){let u=window.maBulleAgendaCloud?.user();if(!u)return;let key='mb-contacts-local-v1-'+u+'-'+module;let box=el('details',null,p);el('summary','📇 Mes contacts',box);el('small','Annuaire personnel sur cet appareil, non synchronisé. Ne pas déposer de documents sensibles.',box);let q=el('input',null,box);q.placeholder='Rechercher un contact';let list=el('div',null,box);function draw(){list.replaceChildren();let rows=read(key,[]);for(let v of rows.filter(x=>((x.organisme||'')+' '+(x.contact||'')).toLowerCase().includes(q.value.toLowerCase())))mbContactCard(list,v,()=>edit(v),()=>{if(confirm('Supprimer ce contact ?')){localStorage.setItem(key,JSON.stringify(read(key,[]).filter(x=>x.id!==v.id)));draw()}})}function edit(v){mbContactForm(v,x=>{let rows=read(key,[]);localStorage.setItem(key,JSON.stringify(v?rows.map(y=>y.id===v.id?x:y):[...rows,x]))},null,draw)}btn(box,'+ Ajouter un contact',()=>edit(null),'primary');q.oninput=draw;draw();}
 
@@ -2080,25 +2082,50 @@ function mhPractitionerEdit(r){
  },null,null,[['specialty','Spécialité','text'],['bookingUrl','Lien direct de prise de rendez-vous','url']],true)
 }
 
-// Uniquement un compteur privé sur cet appareil, sans patient, praticien, motif ni note.
+// Compteur agrégé privé sur cet appareil et ses dates anonymes d’activation, sans patient, praticien, motif ni note.
 const mhTodoCache=new Map(),mhTodoLoads=new Set();
 function mhTodoOwner(){return window.maBulleAgendaCloud?.user()||null}
-function mhTodoKey(owner){return 'mb-health-todo-count-v2:'+owner}
+function mhTodoKey(owner){return 'mb-health-todo-count-v3:'+owner}
 function mhTodoIsPending(r){return r.status==='À prévoir'}
-function mhTodoCount(data){
- const rows=mhScopeRows(data,'Tous',day());return rows.pending.length
+function mhTodoCount(data,now=new Date()){
+ return (data.records||[]).filter(r=>r.status==='À prévoir'&&mhPendingStatus(r,now).key==='todo').length
+}
+function mhPendingActivation(r){
+ let target=mhPendingDate(r),reminder=/^\d{4}-\d{2}-\d{2}$/.test(r.todoReminderDate||'')?r.todoReminderDate:'',threshold='';
+ if(target){
+  const goal=new Date(target+'T12:00:00');if(Number.isFinite(+goal)){
+   let d=mhShiftMonths(goal,-3);
+   while(day(mhShiftMonths(d,3))<target)d.setDate(d.getDate()+1);
+   threshold=day(d)
+  }
+ }
+ return [threshold,reminder].filter(Boolean).sort()[0]||''
+}
+function mhTodoProjection(data,now=new Date()){
+ const today=day(now),steps=new Map();let count=mhTodoCount(data,now);
+ for(let r of data.records||[]){
+  if(r.status!=='À prévoir'||mhPendingStatus(r,now).key==='todo')continue;
+  const date=mhPendingActivation(r);if(date>today)steps.set(date,(steps.get(date)||0)+1)
+ }
+ return {date:today,count,steps:[...steps].sort((a,b)=>a[0].localeCompare(b[0]))}
+}
+function mhTodoProjectionValue(entry,today=day()){
+ if(!entry||typeof entry.date!=='string'||entry.date>today||!Number.isSafeInteger(entry.count)||entry.count<0||!Array.isArray(entry.steps))return null;
+ let count=entry.count;
+ for(let step of entry.steps){if(!Array.isArray(step)||!/^\d{4}-\d{2}-\d{2}$/.test(step[0])||!Number.isSafeInteger(step[1])||step[1]<0)return null;if(step[0]<=today)count+=step[1]}
+ return count
 }
 function mhTodoProject(data,owner=mhTodoOwner()){
  if(!owner||owner!==mhTodoOwner()||!data||!accountAllowed('Santé'))return;
- const value=mhTodoCount(data);if(mhTodoCache.get(owner)===value)return;
- mhTodoCache.set(owner,value);mhDbSet(mhTodoKey(owner),String(value)).catch(()=>{});
+ const entry=mhTodoProjection(data),raw=JSON.stringify(entry);if(JSON.stringify(mhTodoCache.get(owner))===raw)return;
+ mhTodoCache.set(owner,entry);mhDbSet(mhTodoKey(owner),raw).catch(()=>{});
 }
 function mhTodoInvalidate(owner=mhTodoOwner()){if(!owner)return;mhTodoCache.set(owner,null);mhDbSet(mhTodoKey(owner),null).catch(()=>{})}
 function mhTodoRead(){
  const owner=mhTodoOwner();if(!owner||!accountAllowed('Santé'))return null;
- if(mhTodoCache.has(owner))return mhTodoCache.get(owner);
+ if(mhTodoCache.has(owner))return mhTodoProjectionValue(mhTodoCache.get(owner));
  if(!mhTodoLoads.has(owner)){
-  mhTodoLoads.add(owner);mhDbGet(mhTodoKey(owner)).then(raw=>{if(!mhTodoCache.has(owner)){let value=raw!==null&&/^\d+$/.test(raw)?Number(raw):null;mhTodoCache.set(owner,value);if(mhTodoOwner()===owner&&active==='Courses'&&!document.querySelector('dialog[open]'))render()}}).catch(()=>{}).finally(()=>mhTodoLoads.delete(owner))
+  mhTodoLoads.add(owner);mhDbGet(mhTodoKey(owner)).then(raw=>{if(!mhTodoCache.has(owner)){let value=null;try{let parsed=JSON.parse(raw);if(mhTodoProjectionValue(parsed)!==null)value=parsed}catch{}mhTodoCache.set(owner,value);if(mhTodoOwner()===owner&&['Courses','Accueil'].includes(active)&&!document.querySelector('dialog[open]'))render()}}).catch(()=>{}).finally(()=>mhTodoLoads.delete(owner))
  }
  return null
 }
@@ -2107,7 +2134,7 @@ function mhTodoPrivateRow(parent,always=false){
  if(!accountAllowed('Santé'))return 0;
  let n=mhTodoRead();
  if(n>0){let b=btn(parent,'',mhTodoOpen,'mb-todo-health-row');el('span','📞',b);let body=el('span',null,b,'mb-todo-health-info');el('strong',n+' RDV à prendre',body);el('small','🔒 Dans mon carnet Santé',body);el('span','›',b);return n}
- if(n===null&&always)btn(parent,'🔒 Voir mes rendez-vous à prendre',mhTodoOpen,'mb-todo-health-row');else if(n===0&&always)el('small','Aucun RDV à prendre renseigné.',parent,'mb-todo-health-empty');
+ if(n===null&&always)btn(parent,'🔒 Voir mes rendez-vous à prendre',mhTodoOpen,'mb-todo-health-row');else if(n===0&&always)el('small','Aucun RDV à prendre dans les 3 prochains mois.',parent,'mb-todo-health-empty');
  return 0
 }
 function mhTodoMarker(r){return 'Ma Bulle • RDV à prendre '+r.todoReminderRef}
@@ -2166,7 +2193,7 @@ function mhQuickEdit(r=null,person='',follow=null,openBooking=false){
   let status=field('status','Statut','select',r?.status||'À prévoir',[['À prévoir','À prendre'],['Planifié','Programmé'],['Effectué','Réalisé']]);
   let date=field('date','Date','date',r?.date||''),time=field('time','Heure (facultative)','time',r?.time||'');
   let reminderWrap=el('div',null,f,'mh-todo-reminder-fields'),reminder=el('input',null,el('label','📅 Me rappeler de prendre rendez-vous le (facultatif)',reminderWrap));reminder.type='date';reminder.value=r?.todoReminderDate||'';
-  el('small','Le rendez-vous reste dans À faire même sans date. Si tu choisis une date, un rappel neutre sera ajouté à ton agenda privé, avec notification le jour choisi selon tes réglages Push.',reminderWrap);
+  el('small','Le rendez-vous apparaît dans À faire à 3 mois de l’échéance, sans date ou dès que le rappel choisi arrive. Un rappel explicite est ajouté à ton agenda privé, avec notification selon tes réglages Push.',reminderWrap);
   if(r?.todoReminderSyncPending)el('small','⚠ Rappel agenda à vérifier. Enregistre pour réessayer.',f);
   let more=el('details',null,f);el('summary','Informations facultatives',more);
   for(let [k,label,type,val] of [['name','Nom du praticien','text',r?.name||follow?.name||''],['end','Date du prochain suivi','date',r?.end||''],['detail','Commentaire privé','textarea',r?.detail||'']]){
@@ -2484,9 +2511,21 @@ function mhTreatmentPanel(parent,all=false,embedded=false){
 // Une vérification manuelle du carnet ne constitue pas un avis médical.
 const mhProfileReviewGroup='Vérification profil santé',mhGroupReviewGroup='Vérification suivi santé';
 const mhHealthExpandedGroups=new Set();
-function mhSixMonths(d=new Date()){
- let x=new Date(d),n=x.getDate();x.setDate(1);x.setMonth(x.getMonth()+6);x.setDate(Math.min(n,new Date(x.getFullYear(),x.getMonth()+1,0).getDate()));return x
+function mhShiftMonths(d,nMonths){
+ let x=new Date(d),n=x.getDate();x.setDate(1);x.setMonth(x.getMonth()+nMonths);x.setDate(Math.min(n,new Date(x.getFullYear(),x.getMonth()+1,0).getDate()));return x
 }
+function mhSixMonths(d=new Date()){return mhShiftMonths(d,6)}
+function mhPendingDate(r){return /^\d{4}-\d{2}-\d{2}$/.test(r.date||'')?r.date:/^\d{4}-\d{2}-\d{2}$/.test(r.end||'')?r.end:''}
+function mhPendingStatus(r,now=new Date()){
+ const today=day(now),three=day(mhShiftMonths(now,3)),six=day(mhSixMonths(now)),target=mhPendingDate(r),reminder=/^\d{4}-\d{2}-\d{2}$/.test(r.todoReminderDate||'')?r.todoReminderDate:'';
+ if(reminder&&reminder<=today)return {key:'todo',label:'À prendre · rappel arrivé',date:target||reminder};
+ if((target&&target<=three)||(!target&&!reminder))return {key:'todo',label:'À prendre',date:target};
+ const date=[target,reminder].filter(Boolean).sort()[0]||'';
+ if(date&&date<=six)return {key:'next',label:target?'À anticiper':'Rappel prévu',date:target||reminder};
+ return {key:'ok',label:'À jour · RDV à prévoir plus tard',date:target||reminder}
+}
+function mhUrgentPending(g,now=new Date()){return g.pending.filter(r=>mhPendingStatus(r,now).key==='todo')}
+function mhAnticipatedPending(g,now=new Date()){return g.pending.filter(r=>mhPendingStatus(r,now).key==='next')}
 function mhReviewNorm(value){return mhNorm(value).replace(/[^a-z0-9]+/g,' ').trim()}
 function mhReviewCanonical(value){
  if(Array.isArray(value))return value.map(mhReviewCanonical);
@@ -2500,7 +2539,7 @@ function mhReviewCanonical(value){
 function mhReviewSignature(data,person){
  const relevant=r=>r&&(r.person===person||(r.group===mhPregGroup&&r.child===person));
  const groups=[(data.records||[]).filter(relevant),(data.notes||[]).filter(relevant),(data.family||[]).filter(relevant),(data.other||[]).filter(r=>relevant(r)&&![mhProfileReviewGroup,mhGroupReviewGroup].includes(r.group))];
- const linked=new Set(groups.flat().map(r=>r.practitionerId).filter(Boolean));groups.push((data.practitioners||[]).filter(r=>r.person===person||linked.has(r.id)));
+ const linked=new Set(groups.flat().map(r=>r.practitionerId).filter(Boolean));groups.push((data.practitioners||[]).filter(r=>r.person===person||(Array.isArray(r.people)&&r.people.includes(person))||linked.has(r.id)));
  let h=2166136261,j=0x9e3779b9;const str=JSON.stringify(groups.map(rows=>rows.map(r=>JSON.stringify(mhReviewCanonical(r))).sort()));
  for(let i=0;i<str.length;i++){let c=str.charCodeAt(i);h=Math.imul(h^c,16777619);j=Math.imul(j^c,1597334677)}
  return 'v1:'+(h>>>0).toString(16)+':'+(j>>>0).toString(16)
@@ -2553,8 +2592,12 @@ function mhHealthManualReviewApplies(review,group){
 }
 function mhHealthGroupStatus(data,group,now=new Date()){
  let today=day(now),horizon=day(mhSixMonths(now)),next=group.upcoming[0],follow=group.follow,review=mhHealthGroupReview(data,group);
- if(group.pending.length)return {key:'todo',label:'À prendre',date:group.pending[0].date||''};
- if(next&&next.date<=horizon)return {key:'next',label:'À venir',date:next.date};
+ const pending=group.pending.map(r=>mhPendingStatus(r,now)),earliest=key=>pending.filter(x=>x.key===key).sort((a,b)=>a.date.localeCompare(b.date))[0];
+ const urgent=earliest('todo'),anticipated=earliest('next'),later=earliest('ok');
+ if(urgent)return urgent;
+ if(anticipated)return anticipated;
+ if(next&&next.date<=horizon)return {key:'next',label:'À venir · RDV pris',date:next.date};
+ if(later)return later;
  if(group.incomplete.length)return {key:'unknown',label:'Date à compléter',date:''};
  // Une validation explicite neutralise les anciennes échéances indicatives,
  // mais jamais un nouveau RDV réellement à prendre ou programmé.
@@ -2569,11 +2612,21 @@ function mhHealthGroupStatus(data,group,now=new Date()){
  return {key:'unknown',label:review?.until&&review.until<today?'Vérification à renouveler':'À vérifier',date:review?.until||''}
 }
 function mhHealthGroups(data,person,now,agendaUpcoming,agendaPast,sessions=[]){
- const scope=(data.records||[]).filter(r=>person==='Tous'||r.person===person),map=new Map(),recordMap=new Map(),mergedAgenda=new Set();
- function ensure(who,title){const key=mhHealthGroupKey(who,title);if(!map.has(key))map.set(key,{key,person:who,title:title||'Suivi santé',aliases:new Set([mhReviewNorm(title)]),records:[],pending:[],upcoming:[],past:[],incomplete:[],follow:null});return map.get(key)}
+ const scope=(data.records||[]).filter(r=>person==='Tous'||r.person===person),map=new Map(),recordMap=new Map(),mergedAgenda=new Set(),byPractitioner=new Map(),contacts=data.practitioners||[];
+ function ensure(who,title){const key=mhHealthGroupKey(who,title);if(!map.has(key))map.set(key,{key,person:who,title:title||'Suivi santé',aliases:new Set([mhReviewNorm(title)]),records:[],pending:[],upcoming:[],past:[],incomplete:[],practitioners:[],follow:null});return map.get(key)}
+ function attach(g,p){
+  if(p&&!g.practitioners.includes(p)){g.practitioners.push(p);for(let alias of [p.organisme,p.name,p.contact,p.specialty]){let n=mhReviewNorm(alias);if(n)g.aliases.add(n)}}
+ }
  for(let r of scope){
-  let g=ensure(r.person||'Personne à préciser',r.specialty||r.name||'Suivi santé');g.records.push(r);recordMap.set(r,g);
+  let who=r.person||'Personne à préciser',p=mhPractitionerFor(r,contacts),pk=p?.id?who+'|'+p.id:'',g=(pk&&byPractitioner.get(pk))||ensure(who,r.specialty||p?.specialty||r.name||p?.organisme||'Suivi santé');
+  if(pk)byPractitioner.set(pk,g);attach(g,p);g.records.push(r);recordMap.set(r,g);
   for(let alias of [r.specialty,r.name]){let n=mhReviewNorm(alias);if(n)g.aliases.add(n)}
+ }
+ // Les contacts non affectés restent dans Mes spécialistes, sans inventer
+ // une association à une personne de la famille.
+ for(let p of contacts)for(let who of new Set([...(Array.isArray(p.people)?p.people:[]),p.person].filter(x=>hp.includes(x)))){
+  if(person!=='Tous'&&person!==who)continue;
+  let pk=p.id?who+'|'+p.id:'',g=(pk&&byPractitioner.get(pk))||ensure(who,p.specialty||p.organisme||p.contact||p.name||'Spécialiste');attach(g,p);if(pk)byPractitioner.set(pk,g);
  }
  function pick(who,title,id=null){
   let candidates=[...map.values()].filter(g=>g.person===who),n=mhReviewNorm(title);
@@ -2593,11 +2646,11 @@ function mhHealthGroups(data,person,now,agendaUpcoming,agendaPast,sessions=[]){
  function addAgenda(a,past){
   let g=pick(a.personne,a.titre,a.id),date=day(a.occ),time=a.journee_entiere?'':a.occ.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
   let rows=past?g.past:g.upcoming;
-  const linked=rows.find(x=>x.record?.agendaId===a.id&&x.date===date);if(linked){mergedAgenda.add(linked);return}
+  const linked=rows.find(x=>x.record?.agendaId===a.id&&x.date===date);if(linked){linked.agendaNote=mhHistoryAgendaNote(a);mergedAgenda.add(linked);return}
   const matches=rows.filter(x=>x.date===date&&sameTime(x,{time})&&x.record&&!mergedAgenda.has(x));
-  if(matches.length===1){mergedAgenda.add(matches[0]);return}
+  if(matches.length===1){matches[0].agendaNote=mhHistoryAgendaNote(a);mergedAgenda.add(matches[0]);return}
   if(rows.some(x=>x.agendaId===a.id&&x.date===date&&x.time===time))return;
-  rows.push({person:g.person,title:a.titre,date,time,sub:mhDateLabel(date,time),source:past?'Agenda · date passée':'Agenda',agendaId:a.id,click:()=>agendaDetails(a)})
+  rows.push({person:g.person,title:a.titre,date,time,sub:mhDateLabel(date,time),source:past?'Agenda · date passée':'Agenda',agendaId:a.id,agendaNote:mhHistoryAgendaNote(a),click:()=>agendaDetails(a)})
  }
  for(let a of agendaUpcoming)addAgenda(a,false);for(let a of agendaPast)addAgenda(a,true);
  for(let x of sessions){
@@ -2605,12 +2658,11 @@ function mhHealthGroups(data,person,now,agendaUpcoming,agendaPast,sessions=[]){
   if(!g.upcoming.some(a=>a.date===x.date&&sameTime(a,{time})))g.upcoming.push({person:g.person,title:x.r.name||g.title,date:x.date,time,sub:mhDateLabel(x.date,time),source:'Séance régulière',click:()=>{htab='Séances régulières';render()}})
  }
  for(let g of map.values()){
-  g.pending.sort((a,b)=>String(a.date||'').localeCompare(String(b.date||'')));g.upcoming.sort(asc);g.past.sort((a,b)=>asc(b,a));
+  g.pending.sort((a,b)=>({todo:0,next:1,ok:2}[mhPendingStatus(a,now).key]-{todo:0,next:1,ok:2}[mhPendingStatus(b,now).key])||mhPendingDate(a).localeCompare(mhPendingDate(b)));g.upcoming.sort(asc);g.past.sort((a,b)=>asc(b,a));
   let last=g.records.filter(r=>r.status==='Effectué').sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')))[0];g.follow=last?.end?last:null;
   g.status=mhHealthGroupStatus(data,g,now)
  }
- const order={todo:0,next:1,unknown:2,ok:3};
- return [...map.values()].sort((a,b)=>order[a.status.key]-order[b.status.key]||String(a.status.date||'').localeCompare(String(b.status.date||''))||a.title.localeCompare(b.title,'fr'))
+ return [...map.values()].sort((a,b)=>a.title.localeCompare(b.title,'fr',{sensitivity:'base'}))
 }
 async function mhHealthGroupMark(g,b,mode='six-months'){
  if(!hp.includes(g.person)||!health)return;
@@ -2623,27 +2675,102 @@ async function mhHealthGroupMark(g,b,mode='six-months'){
   if(mhArchiveSame(origin,owner))render()
  }catch(e){b.disabled=false;alert('Vérification non enregistrée : '+e.message)}
 }
+function mhBookedCandidates(r,now=new Date()){
+ return mhAgendaEntries(r.person,now).filter(a=>!health.records.some(x=>x!==r&&x.agendaId===a.id&&x.date===day(a.occ)&&x.status==='Planifié'))
+}
+function mhBookedValues(r,appointment,date,time){
+ return {status:'Planifié',date:appointment?day(appointment.occ):date,time:appointment?(appointment.journee_entiere?'':appointment.occ.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})):time||'',agendaId:appointment?.id||'',todoReminderDate:'',...(r.todoReminderRef?{todoReminderSyncPending:true}:{})}
+}
+function mhMarkBooked(r){
+ const origin=health,owner=mhTodoOwner();if(!origin?.records.includes(r)||r.status!=='À prévoir')return;
+ let m=$('modal');if(m.open)m.close();m.replaceChildren();el('h2','✓ RDV pris',m);el('p',r.person+' · '+(r.specialty||r.name||'Rendez-vous'),m);
+ const f=el('form',null,m),selection=el('select',null,el('label','Rendez-vous déjà dans mon agenda',f)),hint=el('small','',f),reload=btn(f,'↻ Charger / actualiser mon agenda',async()=>{reload.disabled=true;hint.textContent='Chargement…';try{await agendaLoad();if(m.open&&m.contains(selection)&&health===origin&&mhTodoOwner()===owner)populate()}finally{reload.disabled=false}},'mh-follow-reset');
+ reload.type='button';
+ const date=el('input',null,el('label','Date du rendez-vous pris',f)),time=el('input',null,el('label','Heure (facultative)',f));
+ date.type='date';date.required=true;date.min=day();time.type='time';date.value='';time.value='';
+ let choices=[];
+ function toggle(){let chosen=choices[Number(selection.value)-1];date.disabled=time.disabled=!!chosen;if(chosen){date.value=day(chosen.occ);time.value=chosen.journee_entiere?'':chosen.occ.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}date.required=!chosen}
+ function populate(){
+  let selected=choices[Number(selection.value)-1];choices=mhBookedCandidates(r);selection.replaceChildren();el('option','Saisir la date manuellement',selection).value='';
+  choices.forEach((a,i)=>{el('option',fmt(day(a.occ))+(a.journee_entiere?'':' · '+a.occ.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}))+' — '+a.titre,selection).value=String(i+1)});
+  let index=selected?choices.findIndex(a=>a.id===selected.id&&+a.occ===+selected.occ):-1;selection.value=index>=0?String(index+1):'';
+  hint.textContent=choices.length?'Choisis un rendez-vous Santé déjà enregistré, ou saisis sa date. Aucun doublon ne sera créé.':(agendaError?'Agenda non chargé. Actualise ou saisis la date manuellement.':'Aucun rendez-vous Santé disponible pour cette personne. Actualise ou saisis la date manuellement.');
+  toggle()
+ }
+ selection.onchange=toggle;populate();
+ const info=el('small','',f);info.setAttribute('role','status');
+ const actions=el('div',null,f,'actions'),save=el('button','Confirmer le RDV pris',actions,'primary');save.type='submit';let cancel=btn(actions,'Annuler',()=>m.close());cancel.type='button';
+ f.onsubmit=async ev=>{
+  ev.preventDefault();if(save.disabled)return;
+  if(health!==origin||mhTodoOwner()!==owner||!origin.records.includes(r)||r.status!=='À prévoir'){info.textContent='Le carnet a changé. Rouvre le suivi.';return}
+  let choice=choices[Number(selection.value)-1],appointment=choice?mhBookedCandidates(r).find(a=>a.id===choice.id&&+a.occ===+choice.occ):null;
+  if(choice&&!appointment){info.textContent='Ce rendez-vous a changé ; actualise la liste.';return}
+  if(!appointment&&(!date.value||date.value<day())){info.textContent='Indique la date du rendez-vous.';return}
+  let before={...r},values=mhBookedValues(r,appointment,date.value,time.value);save.disabled=true;Object.assign(r,values);
+  try{await mhSavePrivate()}catch(e){for(let k of Object.keys(r))delete r[k];Object.assign(r,before);info.textContent='Enregistrement impossible : '+e.message;save.disabled=false;return}
+  if(r.todoReminderRef){try{await mhTodoSyncAgenda(r,owner,origin)}catch(e){alert('Rendez-vous pris enregistré. L’ancien rappel privé reste à vérifier dans l’agenda : '+e.message)}}
+  if(health===origin&&mhTodoOwner()===owner){m.close();render()}
+ };
+ m.showModal()
+}
+function mhHistoryAgendaNote(a){
+ let value=String(a?.description||'').trim();return /^Ma Bulle\s*[•·]/i.test(value)?'':value
+}
+function mhHistoryNotes(x){
+ return [...new Set([x.record?.detail,x.record?.notes,x.record?.note,x.agendaNote].filter(v=>typeof v==='string'&&v.trim()).map(v=>v.trim()))]
+}
+function mhSpecialistYears(g){
+ let years=new Map();function add(date,type,row){
+  let year=/^\d{4}-\d{2}-\d{2}$/.test(date||'')?date.slice(0,4):'Sans date';
+  if(!years.has(year))years.set(year,{year,pending:[],upcoming:[],past:[],incomplete:[]});
+  years.get(year)[type].push(row)
+ }
+ for(let r of g.pending)add(mhPendingDate(r)||r.todoReminderDate,'pending',r);
+ for(let x of g.upcoming)add(x.date,'upcoming',x);
+ for(let x of g.past)add(x.date,'past',x);
+ for(let x of g.incomplete)add('','incomplete',x);
+ return [...years.values()].sort((a,b)=>a.year==='Sans date'?1:b.year==='Sans date'?-1:Number(b.year)-Number(a.year))
+}
+function mhSpecialistNames(g){
+ return [...new Set((g.practitioners||[]).map(p=>p.contact||p.organisme||p.name).filter(Boolean).concat(g.records.map(r=>r.name).filter(Boolean)))].filter(n=>mhReviewNorm(n)!==mhReviewNorm(g.title))
+}
+function mhTimelineAppointment(parent,x,showNotes=false){
+ let wrap=el('div',null,parent,'mh-timeline-appointment');
+ mhCardRow(wrap,x.person,x.title,x.sub,x.source,x.click);
+ if(showNotes){for(let note of mhHistoryNotes(x))el('p','📝 '+note,wrap,'mh-timeline-note')}
+}
+function mhTimelinePending(parent,r,g){
+ let p=mhPendingStatus(r),box=el('div',null,parent,'mh-pending-booking'),label=({todo:'🔴 ',next:'🟠 ',ok:'🟢 '})[p.key]+p.label;
+ mhBookingRow(box,r,r.specialty||r.name||g.title,label+(mhPendingDate(r)?' · Pour le '+fmt(mhPendingDate(r)):'')+(r.todoReminderDate?' · Rappel '+fmt(r.todoReminderDate):'')+(r.todoReminderSyncPending?' · Agenda à vérifier':''),'',open=>mhQuickEdit(r,'',null,open));
+ btn(box,'✓ RDV pris',()=>mhMarkBooked(r),'mh-mark-booked');
+}
 function mhHealthGroupCard(parent,g){
  const details=el('details',null,parent,'mh-follow-card');details.dataset.state=g.status.key;details.open=mhHealthExpandedGroups.has(g.key);
  details.ontoggle=()=>{if(details.isConnected){if(details.open)mhHealthExpandedGroups.add(g.key);else mhHealthExpandedGroups.delete(g.key)}};
  let summary=el('summary',null,details,'mh-follow-summary'),icon=el('span',g.status.key==='ok'?'🟢':g.status.key==='next'?'🟠':g.status.key==='todo'?'🔴':'⚪',summary,'mh-follow-dot');icon.setAttribute('aria-hidden','true');
+ let photo=g.practitioners?.find(p=>mhPractitionerPhoto(p.photo));if(photo)mhPractitionerAvatar(summary,photo);
  let text=el('span',null,summary,'mh-follow-text');el('strong',g.title,text);
- let sub=g.status.label+(g.status.date?' · '+fmt(g.status.date):'');if(g.pending.length>1)sub=g.pending.length+' RDV à prendre'+(g.status.date?' · '+fmt(g.status.date):'');el('small',sub,text,'mh-follow-status');
+ let names=mhSpecialistNames(g);if(names.length)el('small',names.join(' · '),text,'mh-specialist-name');
+ let sub=g.status.label+(g.status.date?' · '+fmt(g.status.date):''),urgent=mhUrgentPending(g),anticipated=mhAnticipatedPending(g);if(urgent.length>1)sub=urgent.length+' RDV à prendre'+(g.status.date?' · '+fmt(g.status.date):'');else if(!urgent.length&&anticipated.length>1)sub=anticipated.length+' RDV à anticiper'+(g.status.date?' · '+fmt(g.status.date):'');el('small',sub,text,'mh-follow-status');
  if(g.pending.length&&g.upcoming.length)el('small',g.upcoming.length+' RDV programmé(s) aussi',text);
  el('span','⌄',summary,'mh-follow-chevron');
  const body=el('div',null,details,'mh-follow-body');
- if(g.pending.length){el('h4','À prendre',body);for(let r of g.pending)mhBookingRow(body,r,r.specialty||r.name||g.title,'À planifier'+(r.date?' · Pour le '+fmt(r.date):'')+(r.todoReminderDate?' · Rappel '+fmt(r.todoReminderDate):'')+(r.todoReminderSyncPending?' · Agenda à vérifier':''),'',open=>mhQuickEdit(r,'',null,open))}
- if(g.incomplete.length){el('h4','Dates à compléter',body);for(let r of g.incomplete)mhCardRow(body,g.person,r.specialty||r.name||g.title,'Programmé sans date','',()=>mhQuickEdit(r))}
- if(g.upcoming.length){el('h4','Rendez-vous programmés',body);for(let x of g.upcoming)mhCardRow(body,x.person,x.title,x.sub,x.source,x.click)}
+ const years=mhSpecialistYears(g),currentYear=new Date().getFullYear();
+ for(let [index,y] of years.entries()){
+  let section=el('details',null,body,'mh-timeline-year');section.open=y.year==='Sans date'||Number(y.year)>=currentYear-1||index===0;
+  let count=y.pending.length+y.upcoming.length+y.past.length+y.incomplete.length,heading=el('summary',null,section,'mh-timeline-year-head');el('strong',y.year,heading);el('small',count+' RDV',heading);
+  let rows=el('div',null,section,'mh-timeline-year-body');
+  if(y.upcoming.length){el('h4','RDV pris',rows);for(let x of y.upcoming)mhTimelineAppointment(rows,x)}
+  if(y.pending.length){el('h4','À planifier',rows);for(let r of y.pending)mhTimelinePending(rows,r,g)}
+  if(y.incomplete.length){el('h4','Date à renseigner',rows);for(let r of y.incomplete)mhCardRow(rows,g.person,r.specialty||r.name||g.title,'Programmé sans date','',()=>mhQuickEdit(r))}
+  if(y.past.length){el('h4','Historique',rows);for(let x of y.past)mhTimelineAppointment(rows,x,true)}
+ }
+ if(!years.length)el('small','Aucun rendez-vous enregistré pour ce spécialiste.',body,'mh-follow-hint');
  if(g.follow?.end){
   let review=mhHealthGroupReview(health,g),manual=mhHealthManualReviewApplies(review,g)&&(review.mode==='occasional'||review.until>=day());
   el('small',(manual?'Ancienne date de suivi conservée dans l’historique : ':'Date indicative du prochain suivi : ')+fmt(g.follow.end),body,'mh-follow-hint')
  }
- el('h4','Historique'+(g.past.length?' ('+g.past.length+')':''),body);
- if(!g.past.length)el('small','Aucun rendez-vous passé enregistré.',body,'mh-follow-hint');
- for(let x of g.past.slice(0,3))mhCardRow(body,x.person,x.title,x.sub,x.source,x.click);
- if(g.past.length>3){let more=el('details',null,body,'mh-follow-history');el('summary','Voir les '+(g.past.length-3)+' autres rendez-vous',more);for(let x of g.past.slice(3))mhCardRow(more,x.person,x.title,x.sub,x.source,x.click)}
- const actions=el('div',null,body,'mh-follow-actions'),template=g.records.find(r=>r.status==='À prévoir')||g.records.find(r=>r.id&&r.practitionerId)||g.records.slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')))[0]||{person:g.person,specialty:g.title};
+ const actions=el('div',null,body,'mh-follow-actions'),template=g.records.find(r=>r.status==='À prévoir')||g.records.find(r=>r.id&&r.practitionerId)||g.records.slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')))[0]||{person:g.person,specialty:g.title,practitionerId:g.practitioners?.[0]?.id||''};
  const booking=mhBookingData(template);
  if(booking.url)mhBookingLink(actions,booking.url,'Prendre RDV ↗');
  else if(booking.tel){let a=el('a','Appeler',actions,'mh-booking-action');a.href='tel:'+booking.tel}
@@ -2666,24 +2793,23 @@ function mhOverviewNew(shell){
  }
  mhProfileReviewPanel(shell);
  const grid=el('div',null,shell,'mh-dashboard-layout'),main=el('section',null,grid,'mh-dashboard-follow'),side=el('aside',null,grid,'mh-dashboard-dossier');
- const head=el('div',null,main,'mh-overview-head');el('h3',mhPerson==='Tous'?'Les suivis de la famille':'Les suivis de '+mhPerson,head);btn(head,'＋ Ajouter un RDV',()=>mhQuickEdit(),'primary mh-add-health');
+ const head=el('div',null,main,'mh-overview-head');el('h3',mhPerson==='Tous'?'Spécialistes de la famille':'Spécialistes de '+mhPerson,head);btn(head,'＋ Ajouter un RDV',()=>mhQuickEdit(),'primary mh-add-health');
  const now=new Date(),agenda=mhAgendaEntries(mhPerson,now),past=mhAgendaHistory(mhPerson,now),groups=mhHealthGroups(health,mhPerson,now,agenda,past,mhRegularSessions(mhPerson,now));
- const horizon=day(mhSixMonths(now)),near=g=>g.upcoming.filter(x=>x.date<=horizon);
- const pendingCount=groups.reduce((n,g)=>n+g.pending.length,0),nextCount=groups.reduce((n,g)=>n+near(g).length,0),okCount=groups.filter(g=>g.status.key==='ok').length;
- const filters=el('div',null,main,'mh-follow-filters'),list=el('div',null,main,'mh-follow-list');
- const opts=[['all','Tous',groups.length],['todo','🔴 À prendre',pendingCount],['next','🟠 À venir',nextCount],['ok','🟢 À jour',okCount],['unknown','⚪ À vérifier',groups.filter(g=>g.status.key==='unknown').length]];
- if(!opts.some(([key])=>key===mhCompactView))mhCompactView='all';
- const buttons=[];
- function draw(){
-  for(const [key,b] of buttons)b.setAttribute('aria-pressed',String(mhCompactView===key));list.replaceChildren();
-  let selected=groups.filter(g=>mhCompactView==='all'||(mhCompactView==='todo'?g.pending.length>0:mhCompactView==='next'?near(g).length>0:g.status.key===mhCompactView));
-  if(!selected.length){el('p',mhCompactView==='todo'?'Aucun rendez-vous à prendre renseigné.':mhCompactView==='next'?'Aucun rendez-vous programmé.':'Aucun suivi dans cette vue.',list,'mh-empty');return}
-  if(mhPerson==='Tous'){for(let person of [...hp,...new Set(selected.map(g=>g.person).filter(p=>!hp.includes(p)))]){let rows=selected.filter(g=>g.person===person);if(!rows.length)continue;let section=el('section',null,list,'mh-follow-person'),head=el('div',null,section,'mh-follow-person-head');mhAvatar(head,person);el('strong',person,head);for(let g of rows)mhHealthGroupCard(section,g)}}
-  else for(let g of selected)mhHealthGroupCard(list,g)
- }
- for(let [key,label,n] of opts){let b=btn(filters,'',()=>{mhCompactView=key;draw()},'mh-follow-filter mh-filter-'+key);el('span',label,b);el('strong',String(n),b);buttons.push([key,b])}draw();
+ const urgent=g=>mhUrgentPending(g,now),list=el('div',null,main,'mh-follow-list');
+ const pendingCount=groups.reduce((n,g)=>n+urgent(g).length,0);
+ let fromTodo=mhCompactView==='todo';mhCompactView='all';
+ if(pendingCount){
+  let quick=btn(main,pendingCount+' RDV à prendre dans les 3 mois',()=>{for(let g of groups)if(urgent(g).length)mhHealthExpandedGroups.add(g.key);render()},'mh-specialist-urgent');main.insertBefore(quick,list)
+ } 
+ if(fromTodo)for(let g of groups)if(urgent(g).length)mhHealthExpandedGroups.add(g.key);
+ if(mhPerson==='Tous'){
+  for(let person of [...hp,...new Set(groups.map(g=>g.person).filter(p=>!hp.includes(p)))]){
+   let rows=groups.filter(g=>g.person===person),section=el('section',null,list,'mh-follow-person'),head=el('div',null,section,'mh-follow-person-head');mhAvatar(head,person);el('strong',person,head);
+   if(!rows.length)el('small','Aucun spécialiste renseigné.',section,'mh-follow-hint');else for(let g of rows)mhHealthGroupCard(section,g)
+  }
+ }else if(!groups.length)el('p','Aucun spécialiste renseigné.',list,'mh-empty');else for(let g of groups)mhHealthGroupCard(list,g);
  if(agendaError||!agendaFoyer||agendaUser!==owner)btn(main,'↻ Charger les rendez-vous de l’agenda',async()=>{await agendaLoad();if(active==='Santé'&&health&&!$('modal').open)render()},'mh-compact-more');
- el('small','À venir : RDV programmés dans les 6 prochains mois. À jour : suivi validé, ponctuel ou prévu plus tard. Aucun ancien RDV ne devient automatiquement un RDV à prendre.'+(agenda.length?' Agenda : une occurrence par série sur 12 mois.':''),main,'mh-follow-hint');
+ el('small','🔴 À prendre : dans les 3 prochains mois (ou sans date). 🟠 À anticiper : échéance entre 3 et 6 mois ; RDV déjà pris dans les 6 mois. 🟢 À jour : échéance au-delà de 6 mois ou suivi validé. Un rappel manuel arrivé à échéance reste prioritaire.'+(agenda.length?' Agenda : une occurrence par série sur 12 mois.':''),main,'mh-follow-hint');
  const treatments=mhTreatmentRows(health,mhPerson,day(now)).filter(x=>x.state!=='history');
  const stockDue=treatments.filter(x=>x.r.stockEnabled).map(x=>({r:x.r,p:mhStockProjection(x.r)})).filter(x=>x.p.state==='ready'&&x.p.reminder<=day(now));
  if(stockDue.length){let due=el('section',null,main,'mh-follow-renewal');el('h4','💊 Renouvellements à anticiper',due);for(let {r,p} of stockDue)mhBookingRow(due,r,r.name,'Renouvellement · '+(p.last?'stock estimé jusqu’au '+fmt(p.last):'stock à vérifier'),'',open=>mhTreatmentEdit(r,open))}
@@ -4822,6 +4948,22 @@ body.mb-authenticated main.landing #nav .sign span {font-size:44px!important;lin
 @media(max-width:600px){.mb-week-table .mb-week-recipe-link{flex-direction:column!important;align-items:flex-start!important;gap:4px!important}.mb-week-recipe-link .mb-meal-thumb{width:100%;max-width:84px;height:auto;flex:none}.mb-week-view-recipe{font-size:10px}.mb-cook-intro{grid-template-columns:105px minmax(0,1fr);gap:8px}.mb-cook-grid{grid-template-columns:minmax(0,1fr)}.mb-cook-panel{padding:9px}.mb-cook-heading h2{font-size:20px}}
 </style>
 
+<style id="mb-health-specialist-timeline">
+.mh-follow-list{display:grid;gap:7px}.mh-follow-card[data-state] .mh-follow-summary{background:#fff!important}.mh-specialist-name{font-weight:500;color:#88677b;font-size:12px}
+.mh-specialist-urgent{background:#f9eeee!important;color:#934d5b!important;border:1px solid #e8cfd5!important;min-height:35px!important;font-size:12px!important;margin:3px 0 8px!important;width:100%}
+.mh-timeline-year{border:1px solid #e9dfe4;background:#fcfafb;border-radius:10px;overflow:hidden;padding:0!important;margin:3px 0!important}
+.mh-timeline-year-head{display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;background:#f1e5ec;color:#81546b;padding:9px 10px;font-size:14px;list-style:none}
+.mh-timeline-year-head::-webkit-details-marker{display:none}.mh-timeline-year-head strong:before{content:'▸ ';font-size:12px}.mh-timeline-year[open]>.mh-timeline-year-head strong:before{content:'▾ '}
+.mh-timeline-year-body{display:grid;gap:5px;padding:7px}.mh-timeline-year-body h4{margin:5px 0 2px;color:#866577;font-size:12px}
+.mh-timeline-appointment{min-width:0}.mh-timeline-note{padding:7px 10px;margin:3px 0 5px!important;background:#faf0db;border-radius:7px;color:#66523f;font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.45}
+.mh-specialist-people{display:flex;flex-wrap:wrap;gap:6px;border:1px solid #e6d9df;border-radius:9px;padding:7px}.mh-specialist-people label{display:flex;align-items:center;gap:5px;flex-direction:row;margin:0;padding:5px 8px;background:#f8f2f5;border-radius:8px}.mh-specialist-people input{width:auto!important;margin:0!important}
+</style>
+<style id="mb-health-booking-horizon">
+.mh-pending-booking{display:grid;gap:4px;padding-bottom:7px;border-bottom:1px solid #eee4e9}
+.mh-mark-booked{justify-self:end;min-height:36px!important;background:#e6f1e4!important;color:#42744e!important;border:1px solid #c6dac6!important;font-weight:650;font-size:12px!important;width:auto!important;padding:6px 12px!important;margin:0!important}
+.mh-follow-filter{min-width:0}
+.mh-follow-filter span{overflow-wrap:anywhere}
+</style>
 <style id="mb-health-one-off-review">
 .mh-follow-reset{background:#fff!important;color:#866577!important;border:1px solid #e8d9e3!important}
 .mh-follow-card[data-state=ok] .mh-follow-status{overflow-wrap:anywhere}
