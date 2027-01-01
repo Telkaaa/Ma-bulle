@@ -4126,7 +4126,7 @@ window.mbBrainAdd=async function(name,items,shared){
 @media(min-width:700px){.mbe-page{padding:12px;gap:15px}.mbe-tile-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.mbe-cover{min-height:125px}.mbe-tile{min-height:135px!important}}
 @media(max-width:370px){.mbe-page{padding:3px;gap:9px}.mbe-tile{min-height:100px!important}.mbe-tile strong{font-size:13px}.mbe-stats strong{font-size:14px}.mbe-birthday-suggestion{padding:10px!important}.mbe-row-tools button{padding:3px 5px!important}.mbe-line-card{gap:7px}}
 </style><script>(()=>{
- const models=['Personnalisé','Anniversaire adulte','Anniversaire enfant','Noël','Nouvel An','Mariage','Baptême','Repas de famille','Soirée entre amis','Soirée entre filles','Barbecue'];
+ const models=['Personnalisé','Anniversaire adulte','Anniversaire enfant','Noël','Nouvel An','Mariage','Baptême','Repas de famille','Soirée entre amis','Soirée entre filles','Barbecue','Raclette','Soirée pizza','Soirée cocktails','Brunch','Fondue','Plancha','Apéro entre amis'];
  const tiles=[
  ['Invités','👥','Invités','Invitations et réponses','#f5dce7'],
  ['Préparatifs','✓','Préparatifs','Ma checklist','#e3efdf'],
@@ -4254,8 +4254,16 @@ window.mbBrainAdd=async function(name,items,shared){
    if(!list.length)empty(p,view==='past'?'Aucun événement passé ou archivé.':'Aucun événement à venir. Crée ton premier événement.');
    backupPanel(p,null)
  }
+ function eventPlanner(p,e){
+ let g=el('div',null,p,'mbe-stats');let guests=group(e).filter(x=>presence(e).some(k=>x[k]==='Oui'));let adults=guests.reduce((n,x)=>n+(+x.adults||0),0),children=guests.reduce((n,x)=>n+(+x.children||0),0);let paid=rows(e,'Budget').reduce((n,x)=>n+(+x.paid||0),0)+rows(e,'Commandes').filter(x=>['Récupéré','Terminé'].includes(x.status)).reduce((n,x)=>n+(+x.amount||0),0);
+ for(let [v,l] of [[adults+' adultes · '+children+' enfants','Confirmés'],[money(paid),'Payé'],[+e.target?money(e.target-budget(e)):'À définir','Budget restant engagé']]){let c=el('div',null,g);el('strong',v,c);el('small',l,c)}
+ let box=el('article',null,p,'mbe-details');el('h3','Mon organisation',box);let links=el('div',null,box,'mbe-extra-grid');for(let [k,t] of [['Préparatifs','✅ Checklist'],['Budget','💰 Budget'],['Animations','🎲 Jeux'],['Jour J','🕒 Jour J'],['Souvenirs','📷 Souvenirs']])btn(links,t,()=>navigate(k));
+ if(writable())btn(box,'Compléter mon rétroplanning',()=>action(()=>{if(!validDate(e.date)||e.date<today())throw Error('Choisis une date à venir.');let tasks=[[30,'Définir le budget et le lieu'],[15,'Confirmer les invités et choisir le menu'],[7,'Vérifier les stocks et préparer les courses'],[1,'Préparer la décoration et les plats à anticiper'],[0,'Installer la table et accueillir les invités']];let modelTasks={Raclette:'Vérifier les appareils et prévoir fromage et accompagnements',Fondue:'Vérifier les appareils à fondue et les paniers',Barbecue:'Vérifier le barbecue et le combustible',Plancha:'Vérifier la plancha',Brunch:'Prévoir les boissons chaudes et les viennoiseries','Soirée pizza':'Préparer les pâtons et garnitures','Soirée cocktails':'Prévoir glaçons et boissons sans alcool','Apéro entre amis':'Prévoir bouchées et boissons'};if(modelTasks[e.model])tasks.push([3,modelTasks[e.model]]);change(e,x=>{let a=x.rows['Préparatifs']||=[];for(let [offset,name] of tasks){if(a.some(r=>r.name===name))continue;let d=new Date(e.date+'T12:00:00Z');d.setUTCDate(d.getUTCDate()-offset);let date=d.toISOString().slice(0,10);a.push({name,date:date<today()?today():date,status:'À faire',person:'',time:'',detail:''})}});navigate('Préparatifs')}),'primary');
+ let ideas=el('details',null,box,'mbe-details');el('summary','Idées de jeux et animations',ideas);for(let name of ['Relais avec ballon','Blind test musical','Défi danse en équipe','Chasse aux objets','Quiz des invités']){let line=el('div',null,ideas,'mbe-quantity-row');el('span',name,line);if(writable())btn(line,'＋',()=>action(()=>change(e,x=>{let a=x.rows['Animations']||=[];if(!a.some(r=>r.name===name))a.push({name,status:'À faire',date:e.date,person:'',detail:''})}))) }
+ }
  function overview(p,e){
    if(e.note)el('p',e.note,p,'mbe-note');
+   eventPlanner(p,e);
    let g=el('div',null,p,'mbe-stats');
    for(let [a,b] of [[confirmed(e),'invités confirmés'],[done(e)+' / '+prep(e).length,'préparatifs'],[money(budget(e)),'budget engagé']]){let x=el('div',null,g);el('strong',String(a),x);el('small',b,x)}
 
@@ -4695,7 +4703,8 @@ window.mbBrainAdd=async function(name,items,shared){
    if(sub==='buffet')buffetPage(p,e);else if(sub==='quant')quantities(p,e);else if(sub==='prep')privateList(p,e,'menu','Menu et préparation',[['name','Plat ou préparation','text'],['person','Responsable','text'],['detail','Date / heure','text']]);else generic(p,e,'Repas et boissons','Repas et boissons')
  }
  function purchases(p,e){
-   subnav(p,[['list','Ma liste'],['orders','Commandes'],['bring','Qui apporte quoi ?'],['rent','Matériel']]);
+   subnav(p,[['list','Ma liste'],['check','Checklist'],['decor','Décoration'],['orders','Commandes'],['bring','Qui apporte quoi ?'],['rent','Matériel']]);
+   if(sub==='check'){btn(p,'Ouvrir la checklist',()=>navigate('Préparatifs'),'primary');return}if(sub==='decor'){btn(p,'Ouvrir la décoration',()=>navigate('Décoration'),'primary');return}
    if(sub==='orders')generic(p,e,'Commandes');
    else if(sub==='rent')generic(p,e,'Matériel et locations');
    else if(sub==='bring')privateList(p,e,'shopping','Qui apporte quoi ?',[['name','Article','text'],['person','Responsable','text'],['detail','Quantité','text']]);
@@ -4730,8 +4739,8 @@ window.mbBrainAdd=async function(name,items,shared){
    let bar=el('div',null,root,'mbe-breadcrumb');btn(bar,'‹ Mes événements',()=>resetPage(null));if(section)el('small',e.name,bar);
    if(writable()===false)el('small','Lecture seule',root,'mbe-note');
    let hero=el('div',null,root,'mbe-event-header mbe-carnet-hero'),info=el('div',null,hero);el('small',icon(e)+' MON ÉVÉNEMENT',info);el('h2',e.name,info);el('p',formatDate(e.date)+' · '+countdown(e.date),info);if(e.place)el('small','📍 '+e.place,info);if(e.theme)el('small','🎀 '+e.theme,info);el('small',services(e).length?'🍽️ '+services(e).map(labelService).join(' et '):'Invitation sans repas',info);if(writable())btn(info,'Modifier les repas',()=>eventEditor(e));let pr=el('progress',null,info);pr.max=prep(e).length||1;pr.value=done(e);el('small',done(e)+' / '+prep(e).length+' préparatifs réalisés',info);el('span',icon(e),hero,'mbe-header-icon');
-   let nav=el('nav',null,root,'mbe-carnet-tabs');nav.setAttribute('aria-label','Rubriques de l’événement');for(let [k,t] of [['','🌸 Aperçu'],['Invités','💌 Invités'],['Repas','🍰 Repas'],['Décoration','🎈 Décoration'],['Achats','🛒 Achats'],['Budget','💰 Budget'],['Préparatifs','✅ Préparatifs']]){let b=btn(nav,t,()=>navigate(k));b.setAttribute('aria-pressed',String(section===k))}
-   let panel=el('div',null,root,'mbe-carnet-panel');if(section)renderSection(panel,e);else overview(panel,e)
+   let nav=el('nav',null,root,'mbe-carnet-tabs');nav.setAttribute('aria-label','Rubriques de l’événement');for(let [k,t] of [['','🌸 Organisation'],['Invités','💌 Invités'],['Repas','🍰 Menu'],['Achats','🛒 Préparatifs']]){let b=btn(nav,t,()=>navigate(k));b.setAttribute('aria-pressed',String(section===k))}
+   let panel=el('div',null,root,'mbe-carnet-panel');if(section){if(!['Invités','Repas','Achats'].includes(section))btn(panel,'‹ Organisation',()=>navigate(''));renderSection(panel,e)}else overview(panel,e)
  };
 })();
 </script><style>.mbe-page .mbe-carnet-hero{background:linear-gradient(120deg,#f6dce7,#eee0f6);padding:24px;border-radius:24px;color:#654653}.mbe-carnet-hero progress{width:100%;accent-color:#b86b90;height:12px}.mbe-carnet-tabs{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:8px;margin:16px 0;position:static!important;background:transparent!important;padding:0!important}.mbe-carnet-tabs button{background:#fff;color:#654653;border:1px solid #e8d7df;border-radius:13px;padding:12px 6px;font-size:13px;white-space:normal}.mbe-carnet-tabs button[aria-pressed=true]{background:#eec4d7;border-color:#b86b90;font-weight:700}.mbe-carnet-panel{background:#fff;border:1px solid #efdee4;border-radius:20px;padding:14px;min-width:0}@media(max-width:600px){.mbe-carnet-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}.mbe-page .mbe-carnet-hero{padding:16px}.mbe-carnet-panel{padding:10px}}</style><style>.mb-proches{margin-top:24px;padding:16px;border-radius:20px;background:#fff0f7;color:#503b4d}.mb-proches details{padding:10px;border-radius:13px;margin:9px 0}.mb-proches summary{cursor:pointer;font-weight:700}.mb-proche-card{background:white;border-radius:15px;padding:12px;margin:9px 0}.mb-proche-head{display:flex;gap:12px;align-items:center}.mb-proche-avatar{width:58px;height:58px;flex:0 0 58px;border-radius:50%;object-fit:cover;background:#e9dffb;display:grid;place-items:center;font-weight:bold}.mb-proche-card small,.mb-proche-card strong{display:block;margin:4px 0}.mb-proche-card small{padding:3px 6px;border-radius:7px}.mb-proche-card a{display:inline-block;margin:7px;color:#79436b}.mb-proches input[type=search]{width:100%;margin:8px 0}</style><style>.mb-person-birth{background:#f4e8fa;border:1px solid #e3cce9;border-radius:15px;padding:12px;margin:10px 0}.mb-person-birth label{display:block;margin:6px 0}</style>
